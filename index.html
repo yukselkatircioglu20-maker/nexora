@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050a14"><meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
+<title>NEXORA AI TRADER</title>
+<style>
+:root{--bg:#050a14;--card:#0b1526;--line:#173052;--c:#22d3ee;--b:#3b82f6;--t:#e6f1ff;--m:#7d93b2;--g:#22e39a;--r:#ff5470}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% -10%,#0d2447,var(--bg) 55%) fixed var(--bg);color:var(--t);font:15px system-ui,sans-serif;padding-bottom:80px}
+header{padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#050a14f2;z-index:2}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}h1{font-size:16px;margin:0;letter-spacing:1px;color:var(--c);text-shadow:0 0 12px #22d3ee88}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:12px}.pills span{border:1px solid var(--line);border-radius:99px;padding:3px 9px}
+h2{font-size:13px;color:var(--c);margin:0 0 10px;text-transform:uppercase}
+main{padding:12px;max-width:900px;margin:auto}.tab{display:none;gap:12px}.tab.on{display:grid;grid-template-columns:minmax(0,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.kpi small{color:var(--m);display:block;font-size:12px}.kpi b{font-size:20px;font-variant-numeric:tabular-nums}
+.hero b{font-size:34px}.g{color:var(--g)}.r{color:var(--r)}.m{color:var(--m)}
+button,input,select{font:inherit;color:var(--t);background:#081020;border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px;max-width:100%}
+button{border-color:var(--b)}button:disabled{opacity:.45}.wide{width:100%}
+.danger{background:#4a0d1b;border-color:var(--r)}label{display:grid;gap:4px;font-size:12px;color:var(--m);min-width:0}label input,label select{width:100%}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}form>button{grid-column:1/-1}
+dl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:10px 0;font-variant-numeric:tabular-nums}dt{color:var(--m)}dd{margin:0;text-align:right}
+.row{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+details summary{cursor:pointer;list-style:none}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);background:#071022;border-top:1px solid var(--line);z-index:3;padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;background:none;color:var(--m);font-size:12px;padding:12px 2px;min-height:58px}nav button.on{color:var(--c);box-shadow:inset 0 2px var(--c)}
+#msg{position:fixed;bottom:70px;left:10px;right:10px;z-index:5;padding:12px;border-radius:10px;background:#10203a;border:1px solid var(--c)}
+svg{width:100%;height:130px}
+</style></head><body>
+<header><div class="top"><h1>⬡ NEXORA AI TRADER</h1><button class="danger" id="emg">ACİL DURDUR</button></div>
+<div class="pills"><span id="sys">Açılıyor…</span><span id="conn">Binance: …</span><span style="border-color:var(--c)">PAPER · sanal para</span></div></header>
+<main>
+<div class="tab on" id="t-panel">
+<section class="card kpi hero" id="hero"></section>
+<button class="wide" disabled>Botu Başlat (otomatik motor henüz eklenmedi)</button>
+<section class="grid" id="kpis"></section>
+<section class="card"><h2>Sermaye havuzu (%10 kuralı)</h2>
+<button class="wide" id="mode">…</button><p id="nm"></p>
+<form id="bal"><label>İşlem<select name="type"><option value="deposit">Para ekle</option><option value="withdraw">Para çıkar</option><option value="set">Güncel bakiyeyi ayarla</option><option value="initial">Giriş bakiyesini değiştir</option></select></label><label>USDT<input name="amount" type="number" inputmode="decimal" step="any" min="0" required></label><button>Uygula</button></form></section>
+<section class="card"><h2>Performans (net)</h2><select id="per" class="wide"><option value="day">Günlük</option><option value="week">Haftalık</option><option value="month">Aylık</option></select><div id="chart"></div><dl id="perf"></dl></section>
+</div>
+<div class="tab" id="t-trade">
+<section class="card"><h2>Manuel paper emri</h2>
+<form id="order"><label>Parite<select name="symbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>BNBUSDT</option><option>SOLUSDT</option><option>XRPUSDT</option></select></label><label>Yön<select name="side"><option>LONG</option><option>SHORT</option></select></label><label>Kaldıraç<input name="leverage" type="number" value="2" min="1" max="20" required></label><span></span><label>Stop Loss<input name="stop" type="number" inputmode="decimal" step="any" required></label><label>Take Profit<input name="takeProfit" type="number" inputmode="decimal" step="any" required></label><button type="button" id="sug" class="wide" style="grid-column:1/-1">%1 stop / %2 hedef doldur</button><button>Pozisyon aç</button></form></section>
+<section class="card"><h2>Fiyatlar (alış / satış)</h2><div id="prices"></div></section>
+</div>
+<div class="tab" id="t-pos"><div id="pos" style="display:grid;gap:12px"></div></div>
+<div class="tab" id="t-hist">
+<section class="card"><h2>İşlem geçmişi</h2><form onsubmit="return false"><label>Parite<select id="fs"><option value="">Tümü</option><option>BTCUSDT</option><option>ETHUSDT</option><option>BNBUSDT</option><option>SOLUSDT</option><option>XRPUSDT</option></select></label><span></span><label>Başlangıç<input type="date" id="f1"></label><label>Bitiş<input type="date" id="f2"></label><button type="button" id="csv">CSV indir</button></form><div id="hist"></div></section>
+<section class="card"><h2>Bakiye değişiklikleri</h2><div id="ledger"></div></section>
+<section class="card"><h2>Karar günlüğü</h2><div id="log" style="max-height:320px;overflow:auto"></div></section>
+</div>
+<div class="tab" id="t-set">
+<section class="card"><h2>Ayarlar ve risk</h2><form id="set"></form></section>
+<section class="card"><h2>Telefon</h2><button class="wide" id="wake">Ekranı açık tut: Kapalı</button>
+<p class="m">Uygulama kapalıyken veya arka plandayken işlem takibi durur. Tekrar açınca 1 dakikalık geçmiş mumlardan SL/TP kontrol edilir (tahmini).</p></section>
+<section class="card"><h2>Yedek</h2><p class="m">Veriler yalnızca bu telefonun tarayıcısındadır. Tarayıcı verileri silinirse kaybolur.</p>
+<button class="wide" id="exp">Yedeği indir</button><p><label>Yedekten geri yükle<input type="file" id="imp" accept=".json,application/json"></label></p></section>
+</div>
+</main>
+<nav id="nav"><button class="on" data-t="panel">▦<br>Panel</button><button data-t="trade">⇅<br>İşlem</button><button data-t="pos">◎<br>Pozisyon</button><button data-t="hist">≡<br>Geçmiş</button><button data-t="set">⚙<br>Ayarlar</button></nav>
+<div id="msg" hidden></div>
+<script>
+'use strict';
+(()=>{
+// Saf hesaplama fonksiyonları. Komisyon daima nominal değer (fiyat × miktar) üzerinden.
+const dir = side => side === 'LONG' ? 1 : -1;
+const fee = (price, qty, rate, bnb = false) => price * qty * rate * (bnb ? 0.9 : 1);
+const gross = (side, entry, exit, qty) => dir(side) * (exit - entry) * qty;
+// Pozitif oran: LONG öder, SHORT alır. Sonuç işaretlidir (negatif = ödeme).
+const funding = (side, qty, mark, rate) => -dir(side) * qty * mark * rate;
+const marginFor = s => 0.10 * (s.mode === 'initial' ? s.initialBalance : s.balance);
+// Izole marjin için yaklaşık likidasyon fiyatı (kademeli bakım marjini hesaba katılmaz).
+const liqPrice = (side, entry, lev, mmr) =>
+  Math.max(0, entry * (1 - dir(side) / lev) / (1 - dir(side) * mmr));
+const floorStep = (q, step) => {
+  const d = (String(step).split('.')[1] || '').replace(/0+$/, '').length;
+  return Number((Math.floor(q / step + 1e-9) * step).toFixed(d));
+};
+// Stop gerçekleşirse tahmini toplam zarar (iki komisyon dahil).
+const riskAtStop = (side, entry, stop, qty, rate, bnb) =>
+  -gross(side, entry, stop, qty) + fee(entry, qty, rate, bnb) + fee(stop, qty, rate, bnb);
+function maxDrawdown(start, nets) {
+  let eq = start, peak = start, dd = 0;
+  for (const n of nets) { eq += n; peak = Math.max(peak, eq); if (peak > 0) dd = Math.max(dd, (peak - eq) / peak); }
+  return dd * 100;
+}
+// Türkiye saati (UTC+3) ile gün / hafta (Pazartesi) / ay başlangıcı
+function periodStart(kind, now = Date.now()) {
+  const d = new Date(now + 3 * 3600e3);
+  d.setUTCHours(0, 0, 0, 0);
+  if (kind === 'week') d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+  if (kind === 'month') d.setUTCDate(1);
+  return d.getTime() - 3 * 3600e3;
+}
+// Uygulama kapalıyken 1 dakikalık mumlarda ilk tetiklenen seviye. Aynı mumda ikisi varsa Stop Loss sayılır.
+function firstHit(p, candles) {
+  const d = dir(p.side);
+  for (const k of candles) {
+    const [t, o, h, l] = k.slice(0, 4).map(Number);
+    if (t < p.checkedUntil) continue;
+    const worst = d > 0 ? l : h, bestPx = d > 0 ? h : l;
+    if (d * (worst - p.stop) <= 0) {
+      const price = d > 0 ? Math.min(o, p.stop) : Math.max(o, p.stop); // boşluk varsa daha kötü fiyat
+      return { time: t, price, reason: (d * (price - p.liq) <= 0 ? 'Likidasyon' : 'Stop Loss') + ' (uygulama kapalıyken)' };
+    }
+    if (d * (bestPx - p.takeProfit) >= 0) return { time: t, price: p.takeProfit, reason: 'Take Profit (uygulama kapalıyken)' };
+  }
+  return null;
+}
+
+
+const C = { dir, fee, gross, funding, marginFor, liqPrice, floorStep, riskAtStop, maxDrawdown, periodStart, firstHit };
+const SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT'];
+const DEFAULTS = {
+  initialBalance: 1000, balance: 1000, mode: 'current',
+  takerPct: 0.05, makerPct: 0.02, bnbDiscount: false, mmrPct: 0.5,
+  maxLeverage: 3, maxPositions: 3, maxTotalMarginPct: 30, maxRiskPct: 2,
+  dailyLossPct: 3, weeklyLossPct: 8, maxSpreadPct: 0.05,
+  emergency: false, emergencyAction: 'keep'
+};
+const RANGES = { takerPct: [0, 1], makerPct: [0, 1], mmrPct: [0, 10], maxLeverage: [1, 20], maxPositions: [1, 5],
+  maxTotalMarginPct: [1, 100], maxRiskPct: [0.1, 100], dailyLossPct: [0.1, 100], weeklyLossPct: [0.1, 100], maxSpreadPct: [0.001, 5] };
+const must = (ok, msg) => { if (!ok) throw Object.assign(new Error(msg), { user: true }); };
+const num = v => { const n = Number(v); must(v !== '' && v !== null && Number.isFinite(n), 'Geçersiz sayı'); return n; };
+
+const GAP = 15000;
+function createEngine(store, now = Date.now) {
+  const raw = store.load();
+  let D = raw ? JSON.parse(raw) : { s: {}, positions: [], trades: [], ledger: [], log: [] };
+  D.s = { ...DEFAULTS, ...D.s };
+  let s = D.s, depth = 0;
+  const market = {};
+  const flush = () => { if (!depth) store.save(JSON.stringify(D)); };
+  const save = flush;
+  const log = msg => { D.log.unshift({ t: now(), msg }); D.log.length = Math.min(D.log.length, 200); flush(); };
+  const move = (type, amount, note, t = now()) => { s.balance += amount; D.ledger.push({ t, type, amount, balance: s.balance, note }); flush(); };
+  // Tek seferde yazılır; hata olursa bellekteki durum geri alınır.
+  const atomic = fn => {
+    const before = JSON.stringify(D);
+    depth++;
+    try { const r = fn(); store.save(JSON.stringify(D)); return r; }
+    catch (e) { D = JSON.parse(before); s = D.s; throw e; }
+    finally { depth--; }
+  };
+  const positions = () => D.positions.map(p => ({ ...p }));
+  const putPos = p => { const i = D.positions.findIndex(x => x.symbol === p.symbol); if (i < 0) D.positions.push(p); else D.positions[i] = p; flush(); };
+  const trades = () => D.trades;
+  const fresh = sym => market[sym] && now() - market[sym].t < 10000;
+  const exitPrice = p => p.side === 'LONG' ? market[p.symbol].bid : market[p.symbol].ask;
+  const feeRate = () => s.takerPct / 100;
+
+  function view(p) {
+    const stale = !fresh(p.symbol);
+    const price = market[p.symbol] ? exitPrice(p) : p.entry;
+    const g = C.gross(p.side, p.entry, price, p.qty);
+    const closeFee = C.fee(price, p.qty, feeRate(), s.bnbDiscount);
+    const net = g - p.openFee - closeFee + p.funding;
+    return { ...p, price, stale, notional: price * p.qty, gross: g, closeFee, net, roi: net / p.margin * 100 };
+  }
+  const realizedSince = t => D.ledger.reduce((a, l) => a + (l.t >= t && ['pnl', 'fee', 'funding'].includes(l.type) ? l.amount : 0), 0);
+
+  function lossGuard(extra = 0) {
+    const open = positions().map(view).reduce((a, p) => a + Math.min(0, p.gross - p.closeFee), 0);
+    for (const [kind, pct, label] of [['day', s.dailyLossPct, 'Günlük'], ['week', s.weeklyLossPct, 'Haftalık']]) {
+      const loss = -(realizedSince(C.periodStart(kind, now())) + open) + extra;
+      must(loss < s.balance * pct / 100, `${label} zarar sınırı: yeni işlem açılamaz`);
+    }
+  }
+
+  function open({ symbol, side, leverage, stop, takeProfit }) {
+    must(!s.emergency, 'Acil durdurma etkin');
+    must(SYMBOLS.includes(symbol), 'Desteklenmeyen parite');
+    must(side === 'LONG' || side === 'SHORT', 'Geçersiz yön');
+    must(fresh(symbol), 'Güncel piyasa verisi yok: işlem engellendi');
+    const m = market[symbol], lev = num(leverage);
+    stop = num(stop); takeProfit = num(takeProfit);
+    must(Number.isInteger(lev) && lev >= 1 && lev <= s.maxLeverage, `Kaldıraç 1 ile ${s.maxLeverage} arasında olmalı`);
+    must((m.ask - m.bid) / m.bid * 100 <= s.maxSpreadPct, 'Spread çok yüksek');
+    const open = positions();
+    must(!open.some(p => p.symbol === symbol), 'Bu paritede zaten açık pozisyon var');
+    must(open.length < s.maxPositions, 'Maksimum açık pozisyon sayısına ulaşıldı');
+    const entry = side === 'LONG' ? m.ask : m.bid, margin = C.marginFor(s);
+    const qty = C.floorStep(margin * lev / entry, m.step);
+    must(qty > 0 && qty * entry >= m.minNotional, `İşlem büyüklüğü borsanın minimumunun altında (${m.minNotional} USDT)`);
+    const used = open.reduce((a, p) => a + p.margin, 0), realMargin = qty * entry / lev;
+    const openFee = C.fee(entry, qty, feeRate(), s.bnbDiscount);
+    must(realMargin + openFee <= s.balance - used, 'Yetersiz bakiye');
+    must(used + realMargin <= s.balance * s.maxTotalMarginPct / 100 + 1e-9, 'Maksimum toplam marjin aşılıyor');
+    const d = C.dir(side), liq = C.liqPrice(side, entry, lev, s.mmrPct / 100);
+    const out = side === 'LONG' ? m.bid : m.ask;
+    must(stop > 0 && d * (out - stop) > 0, 'Stop Loss yanlış tarafta');
+    must(d * (takeProfit - entry) > 0, 'Take Profit yanlış tarafta');
+    must(d * (stop - liq) > 0, 'Stop Loss likidasyon fiyatının ötesinde');
+    const risk = C.riskAtStop(side, entry, stop, qty, feeRate(), s.bnbDiscount);
+    must(risk <= s.balance * s.maxRiskPct / 100, `Risk ${risk.toFixed(2)} USDT, işlem başı sınır ${(s.balance * s.maxRiskPct / 100).toFixed(2)} USDT`);
+    lossGuard(risk);
+    atomic(() => {
+      putPos({ symbol, side, entry, qty, margin: realMargin, leverage: lev, stop, takeProfit, liq, openFee, funding: 0, fundingUntil: now(), checkedUntil: now(), openedAt: now() });
+      move('fee', -openFee, `${symbol} açılış komisyonu`);
+      log(`${symbol} ${side} açıldı @ ${entry} (marjin ${realMargin.toFixed(2)}, stopta risk ${risk.toFixed(2)} USDT)`);
+    });
+  }
+
+  // at: uygulama kapalıyken tetiklenen seviye için {price, time}
+  function close(symbol, reason = 'Manuel', at) {
+    const p = positions().find(x => x.symbol === symbol);
+    must(p, 'Açık pozisyon bulunamadı');
+    if (!at) {
+      must(fresh(symbol), 'Güncel fiyat yok: kapatılamadı');
+      must(now() - p.checkedUntil <= GAP, 'Geçmiş fiyatlar kontrol ediliyor, birkaç saniye sonra deneyin');
+    }
+    const exit = at ? at.price : exitPrice(p), time = at ? at.time : now();
+    let g = C.gross(p.side, p.entry, exit, p.qty);
+    const closeFee = C.fee(exit, p.qty, feeRate(), s.bnbDiscount);
+    // İzole marjin: likidasyonda zarar marjini aşamaz.
+    if (reason.startsWith('Likidasyon')) g = Math.max(g, closeFee - p.margin);
+    atomic(() => {
+      D.positions = D.positions.filter(x => x.symbol !== symbol);
+      move('pnl', g, `${symbol} brüt PNL`, time);
+      move('fee', -closeFee, `${symbol} kapanış komisyonu`, time);
+      const t = { ...p, exit, closedAt: time, gross: g, closeFee, net: g - p.openFee - closeFee + p.funding, reason };
+      D.trades.push(t);
+      log(`${symbol} kapatıldı (${reason}) net ${t.net.toFixed(2)} USDT`);
+    });
+  }
+
+  function touch(symbol) {
+    const p = positions().find(x => x.symbol === symbol);
+    if (p) putPos({ ...p, checkedUntil: now() });
+  }
+
+  // events: [{fundingTime, fundingRate, markPrice}] — borsanın gerçekleşen fonlama kayıtları
+  function applyFunding(symbol, events) {
+    for (const e of [...events].sort((a, b) => a.fundingTime - b.fundingTime)) {
+      const p = positions().find(x => x.symbol === symbol);
+      if (!p || e.fundingTime <= p.fundingUntil || e.fundingTime > now()) continue;
+      const mark = Number(e.markPrice) || market[symbol]?.mark;
+      if (!mark) return;
+      const amt = C.funding(p.side, p.qty, mark, Number(e.fundingRate));
+      atomic(() => { putPos({ ...p, funding: p.funding + amt, fundingUntil: e.fundingTime }); move('funding', amt, `${symbol} fonlama`); });
+    }
+  }
+
+  function monitor() {
+    for (const p of positions()) {
+      if (!fresh(p.symbol)) continue;
+      if (now() - p.checkedUntil > GAP) continue;
+      const d = C.dir(p.side), price = exitPrice(p), mark = market[p.symbol].mark;
+      if (d * (mark - p.liq) <= 0) close(p.symbol, 'Likidasyon');
+      else if (d * (price - p.stop) <= 0) close(p.symbol, 'Stop Loss');
+      else if (d * (price - p.takeProfit) >= 0) close(p.symbol, 'Take Profit');
+    }
+  }
+
+  function balanceChange(type, value) {
+    const v = num(value);
+    must(v >= 0 && v <= 1e9, 'Geçersiz tutar');
+    const used = positions().reduce((a, p) => a + p.margin, 0);
+    atomic(() => {
+      if (type === 'initial') { must(v > 0, 'Tutar sıfırdan büyük olmalı'); log(`Giriş bakiyesi ${s.initialBalance} → ${v}`); s.initialBalance = v; save(); }
+      else if (type === 'set') { must(v >= used, 'Kullanılan marjinin altına inemez'); move('adjust', v - s.balance, 'Bakiye düzenleme'); }
+      else if (type === 'deposit') move('deposit', v, 'Para ekleme');
+      else if (type === 'withdraw') { must(v <= s.balance - used, 'Kullanılabilir bakiyeden fazla çekilemez'); move('withdraw', -v, 'Para çekme'); }
+      else must(false, 'Geçersiz işlem');
+    });
+  }
+
+  function settings(patch) {
+    const next = {};
+    for (const [k, v] of Object.entries(patch)) {
+      if (RANGES[k]) { const n = num(v), [a, b] = RANGES[k]; must(n >= a && n <= b, `${k}: ${a}–${b} arası olmalı`); next[k] = n; }
+      else if (k === 'mode') { must(v === 'current' || v === 'initial', 'Geçersiz mod'); next[k] = v; }
+      else if (k === 'bnbDiscount') next[k] = v === true;
+      else if (k === 'emergencyAction') { must(v === 'keep' || v === 'close', 'Geçersiz seçim'); next[k] = v; }
+      else must(false, `Bilinmeyen ayar: ${k}`);
+    }
+    atomic(() => { Object.assign(s, next); save(); log('Ayarlar güncellendi: ' + JSON.stringify(next)); });
+  }
+
+  function emergency(on) {
+    atomic(() => { s.emergency = on === true; save(); log(s.emergency ? 'ACİL DURDURMA etkin' : 'Acil durdurma kaldırıldı'); });
+    if (s.emergency && s.emergencyAction === 'close')
+      for (const p of positions()) { try { close(p.symbol, 'Acil durdurma'); } catch (e) { log(`${p.symbol}: ${e.message}. Yeniden denenecek.`); } }
+  }
+
+  // Acil durdurma "kapat" seçiliyken veri yoksa kapanış sonraki döngüde yeniden denenir.
+  function tick() {
+    if (s.emergency && s.emergencyAction === 'close')
+      for (const p of positions()) if (fresh(p.symbol)) close(p.symbol, 'Acil durdurma');
+    monitor();
+  }
+
+  function state() {
+    const pos = positions().map(view), tr = trades();
+    const sum = (a, f) => a.reduce((x, y) => x + f(y), 0);
+    const wins = tr.filter(t => t.net > 0), losses = tr.filter(t => t.net < 0);
+    const used = sum(pos, p => p.margin);
+    const fees = sum(tr, t => t.openFee + t.closeFee) + sum(pos, p => p.openFee);
+    const fund = sum(tr, t => t.funding) + sum(pos, p => p.funding);
+    const unreal = sum(pos, p => p.gross);
+    return {
+      settings: s, market, positions: pos, trades: tr,
+      stats: {
+        available: s.balance - used, nextMargin: C.marginFor(s), positionValue: sum(pos, p => p.notional),
+        profit: sum(wins, t => t.net), loss: sum(losses, t => t.net), unrealized: unreal, fees, funding: fund,
+        netTotal: sum(tr, t => t.net) + sum(pos, p => p.net),
+        grossWin: sum(tr, t => Math.max(0, t.gross)), grossLoss: sum(tr, t => Math.min(0, t.gross)),
+        day: realizedSince(C.periodStart('day', now())), week: realizedSince(C.periodStart('week', now())), month: realizedSince(C.periodStart('month', now())),
+        count: tr.length, wins: wins.length, losses: losses.length, winRate: tr.length ? wins.length / tr.length * 100 : null,
+        avgWin: wins.length ? sum(wins, t => t.net) / wins.length : null, avgLoss: losses.length ? sum(losses, t => t.net) / losses.length : null,
+        best: wins.length ? Math.max(...wins.map(t => t.net)) : null, worst: losses.length ? Math.min(...losses.map(t => t.net)) : null,
+        maxDrawdown: C.maxDrawdown(s.initialBalance, tr.map(t => t.net))
+      },
+      ledger: D.ledger.filter(l => ['deposit', 'withdraw', 'adjust'].includes(l.type)).slice(-100).reverse(),
+      log: D.log.slice(0, 100)
+    };
+  }
+
+  return { market, touch, raw: () => JSON.stringify(D), open, close, applyFunding, tick, balanceChange, settings, emergency, state, positions, log };
+}
+
+
+function createPoller(engine, onStatus, base = 'https://fapi.binance.com') {
+  const filters = {};
+  let busy = false, lastFunding = 0, waitUntil = 0;
+  const get = async path => {
+    const r = await fetch(base + path, { signal: AbortSignal.timeout(6000) });
+    if (r.status === 429 || r.status === 418) waitUntil = Date.now() + 1000 * Number(r.headers.get('retry-after') || 60);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  };
+  const fundingSince = p => get(`/fapi/v1/fundingRate?symbol=${p.symbol}&startTime=${p.fundingUntil + 1}&limit=1000`);
+
+  async function catchUp(p) {
+    let from = p.checkedUntil, hit = null;
+    while (!hit && from < Date.now()) {
+      const k = await get(`/fapi/v1/klines?symbol=${p.symbol}&interval=1m&startTime=${from}&limit=1500`);
+      hit = C.firstHit(p, k);
+      if (k.length < 1500) break;
+      from = k[k.length - 1][0] + 60000;
+    }
+    const events = await fundingSince(p);
+    engine.applyFunding(p.symbol, events.filter(e => !hit || e.fundingTime <= hit.time));
+    if (hit) engine.close(p.symbol, hit.reason, hit);
+    else engine.touch(p.symbol);
+  }
+
+  return async function poll() {
+    if (busy || Date.now() < waitUntil) return;
+    busy = true;
+    try {
+      if (!Object.keys(filters).length) {
+        const info = await get('/fapi/v1/exchangeInfo');
+        for (const x of info.symbols.filter(x => SYMBOLS.includes(x.symbol))) {
+          const f = t => x.filters.find(y => y.filterType === t);
+          filters[x.symbol] = { step: Number((f('MARKET_LOT_SIZE') || f('LOT_SIZE')).stepSize), minNotional: Number(f('MIN_NOTIONAL')?.notional || 5) };
+        }
+      }
+      const started = Date.now();
+      const [book, prem] = await Promise.all([get('/fapi/v1/ticker/bookTicker'), get('/fapi/v1/premiumIndex')]);
+      if (Date.now() - started > 8000) return; // telefon uyuduysa bayat cevabı kullanma
+      for (const sym of SYMBOLS) {
+        const b = book.find(x => x.symbol === sym), p = prem.find(x => x.symbol === sym);
+        if (!b || !p || !filters[sym] || !(+b.bidPrice > 0)) continue;
+        engine.market[sym] = { bid: +b.bidPrice, ask: +b.askPrice, mark: +p.markPrice, rate: +p.lastFundingRate, ...filters[sym], t: Date.now() };
+      }
+      onStatus({ connected: true, error: null });
+      const gapped = engine.positions().filter(p => Date.now() - p.checkedUntil > GAP);
+      if (gapped.length) { for (const p of gapped) await catchUp(p); return; } // sonraki turda güncel fiyatla devam
+      if (Date.now() - lastFunding > 30000) {
+        for (const p of engine.positions()) engine.applyFunding(p.symbol, await fundingSince(p));
+        lastFunding = Date.now();
+      }
+      engine.tick();
+      for (const p of engine.positions()) if (engine.market[p.symbol] && Date.now() - engine.market[p.symbol].t < 10000) engine.touch(p.symbol);
+    } catch (e) {
+      onStatus({ connected: false, error: e.message });
+    } finally { busy = false; }
+  };
+}
+
+
+const KEY='nexora.mobil.v1';
+const $=q=>document.querySelector(q);
+let engine,S,conn={connected:false,error:'bağlanılıyor'},dirty=false,frozen=false,wakeLock=null,wantWake=false;
+const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const n=(v,d=2)=>v==null?'—':Number(v).toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const px=v=>Number(v).toLocaleString('tr-TR',{maximumFractionDigits:6});
+const pn=v=>v==null?'—':`<span class="${v>0?'g':v<0?'r':''}">${v>0?'+':''}${n(v)}</span>`;
+const dt=t=>new Date(t).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'});
+const empty='<p class="m">Kayıt yok.</p>';
+const dl=a=>a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+function toast(m){const e=$('#msg');e.textContent=m;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,5000)}
+function act(fn){if(!engine)return false;try{fn();toast('Tamam');render();return true}catch(e){toast(e.user?e.message:'Hata: '+e.message);render();return false}}
+const filtered=()=>S.trades.filter(t=>(!$('#fs').value||t.symbol===$('#fs').value)&&(!$('#f1').value||t.closedAt>=Date.parse($('#f1').value+'T00:00+03:00'))&&(!$('#f2').value||t.closedAt<=Date.parse($('#f2').value+'T23:59:59+03:00'))).slice().reverse();
+
+function render(){
+ if(!engine)return;S=engine.state();
+ const s=S.settings,k=S.stats;
+ $('#sys').innerHTML=s.emergency?'<b class="r">● Acil durdurma</b>':'<b class="g">●</b> Bot kapalı';
+ $('#conn').innerHTML=conn.connected?'<b class="g">●</b> Binance verisi':`<b class="r">●</b> Veri yok (${esc(conn.error)})`;
+ $('#emg').textContent=s.emergency?'Durdurmayı kaldır':'ACİL DURDUR';
+ $('#hero').innerHTML=`<small>Güncel havuz bakiyesi (USDT)</small><b>${n(s.balance)}</b><dl>${dl([['Kullanılabilir',n(k.available)],['Net toplam PNL',pn(k.netTotal)],['Bugün',pn(k.day)]])}</dl>`;
+ $('#kpis').innerHTML=[['Giriş bakiyesi',n(s.initialBalance)],['Açık pozisyon değeri',n(k.positionValue)],['Gerçekleşmemiş brüt',pn(k.unrealized)],['Gerçekleşen kâr',pn(k.profit)],['Gerçekleşen zarar',pn(k.loss)],['Komisyonlar',n(k.fees,4)],['Fonlama',n(k.funding,4)],['Bu hafta',pn(k.week)],['Bu ay',pn(k.month)],['İşlem sayısı',k.count],['Kazanma oranı',k.winRate==null?'—':'%'+n(k.winRate,1)],['Ort. kazanç',pn(k.avgWin)],['Ort. kayıp',pn(k.avgLoss)],['Max Drawdown','%'+n(k.maxDrawdown)]].map(([a,v])=>`<div class="card kpi"><small>${a}</small><b>${v}</b></div>`).join('');
+ $('#mode').textContent=s.mode==='current'?'Mod A: GÜNCEL BAKİYE ⇄':'Mod B: GİRİŞ BAKİYESİ ⇄';
+ $('#nm').textContent=`Sonraki işlem marjini: ${n(k.nextMargin)} USDT`;
+ $('#perf').innerHTML=dl([['Brüt kazanç',pn(k.grossWin)],['Brüt kayıp',pn(k.grossLoss)],['Toplam komisyon',n(k.fees)],['Toplam fonlama',n(k.funding)],['Kazanan / Kaybeden',k.wins+' / '+k.losses],['En yüksek kazanç',pn(k.best)],['En yüksek kayıp',pn(k.worst)]]);
+ $('#prices').innerHTML=Object.entries(S.market).map(([a,m])=>`<div class="row"><b>${a}</b><span>${px(m.bid)} / ${px(m.ask)}</span></div>`).join('')||empty;
+ $('#pos').innerHTML=S.positions.map(p=>`<section class="card"><div class="top"><b>${esc(p.symbol)} · <span class="${p.side==='LONG'?'g':'r'}">${esc(p.side)}</span> ${p.leverage}x</b><span class="kpi"><b>${pn(p.net)}</b></span></div><small class="m">Tahmini net PNL (%${n(p.roi)})${p.stale?' · ⚠ fiyat güncel değil':''}</small>
+ <dl>${dl([['Giriş',px(p.entry)],['Güncel',px(p.price)],['Miktar',px(p.qty)],['Nominal',n(p.notional)],['Marjin',n(p.margin)],['Stop Loss',px(p.stop)],['Take Profit',px(p.takeProfit)],['Tahmini likidasyon',px(p.liq)],['Brüt PNL',pn(p.gross)],['Açılış komisyonu',n(-p.openFee,4)],['Tahmini kapanış kom.',n(-p.closeFee,4)],['Fonlama',n(p.funding,4)]])}</dl><button class="wide danger" data-close="${esc(p.symbol)}">Pozisyonu kapat</button></section>`).join('')||'<section class="card">Açık pozisyon yok.</section>';
+ $('#hist').innerHTML=filtered().slice(0,100).map(t=>`<details><summary class="row"><span>${esc(t.symbol)} ${esc(t.side)}<br><small class="m">${dt(t.closedAt)}</small></span><b>${pn(t.net)}</b></summary><dl>${dl([['Açılış',dt(t.openedAt)],['Giriş / Çıkış',px(t.entry)+' / '+px(t.exit)],['Kaldıraç',t.leverage+'x'],['Marjin',n(t.margin)],['Brüt PNL',pn(t.gross)],['Açılış / Kapanış kom.',n(t.openFee,4)+' / '+n(t.closeFee,4)],['Fonlama',n(t.funding,4)],['Neden',esc(t.reason)]])}</dl></details>`).join('')||empty;
+ $('#ledger').innerHTML=S.ledger.map(l=>`<div class="row"><span>${esc(l.note)}<br><small class="m">${dt(l.t)}</small></span><span>${pn(l.amount)}<br><small class="m">${n(l.balance)}</small></span></div>`).join('')||empty;
+ $('#log').innerHTML=S.log.map(l=>`<p><small class="m">${dt(l.t)}</small><br>${esc(l.msg)}</p>`).join('')||empty;
+ chart();if(!dirty)settingsForm();
+}
+function chart(){const p=$('#per').value,m=new Map();
+ for(const t of [...S.trades].sort((a,b)=>a.closedAt-b.closedAt)){const d=new Date(t.closedAt+108e5);if(p==='week')d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);const key=d.toISOString().slice(0,p==='month'?7:10);m.set(key,(m.get(key)||0)+t.net)}
+ const a=[...m].slice(-30);if(!a.length){$('#chart').innerHTML='<p class="m">Grafik için kapanmış işlem yok.</p>';return}
+ const max=Math.max(...a.map(x=>Math.abs(x[1])),1e-9),w=360/Math.max(a.length,8);
+ $('#chart').innerHTML=`<svg viewBox="0 0 360 130" preserveAspectRatio="none"><path d="M0 65H360" stroke="#173052"/>${a.map(([k,v],i)=>{const h=Math.abs(v)/max*60;return `<rect x="${i*w+2}" y="${v>0?65-h:65}" width="${w-4}" height="${h}" fill="${v>0?'#22e39a':'#ff5470'}"><title>${k}: ${n(v)}</title></rect>`}).join('')}</svg><small class="m">${a[0][0]} – ${a[a.length-1][0]}</small>`}
+const FIELDS={takerPct:'Taker komisyonu %',makerPct:'Maker komisyonu %',mmrPct:'Bakım marjini %',maxLeverage:'Maks. kaldıraç',maxPositions:'Maks. açık pozisyon',maxTotalMarginPct:'Maks. toplam marjin %',maxRiskPct:'İşlem başı risk %',dailyLossPct:'Günlük maks. zarar %',weeklyLossPct:'Haftalık maks. zarar %',maxSpreadPct:'Maks. spread %'};
+function settingsForm(){const s=S.settings;$('#set').innerHTML=Object.entries(FIELDS).map(([k,l])=>`<label>${l}<input name="${k}" type="number" inputmode="decimal" step="any" value="${Number(s[k])}"></label>`).join('')+`<label>BNB indirimi<select name="bnbDiscount"><option value="0">Kapalı</option><option value="1" ${s.bnbDiscount?'selected':''}>Açık (%10)</option></select></label><label>Acil durdurmada<select name="emergencyAction"><option value="keep">SL/TP ile koru</option><option value="close" ${s.emergencyAction==='close'?'selected':''}>Pozisyonları kapat</option></select></label><button>Kaydet</button>`}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='t-'+b.dataset.t));scrollTo(0,0)};
+$('#set').oninput=()=>dirty=true;
+$('#set').onsubmit=e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.target));b.bnbDiscount=b.bnbDiscount==='1';dirty=false;if(!act(()=>engine.settings(b)))dirty=true};
+$('#bal').onsubmit=e=>{e.preventDefault();const f=e.target;if(act(()=>engine.balanceChange(f.type.value,f.amount.value)))f.amount.value=''};
+$('#order').onsubmit=e=>{e.preventDefault();act(()=>engine.open(Object.fromEntries(new FormData(e.target))))};
+$('#sug').onclick=()=>{const f=$('#order'),m=engine&&engine.market[f.symbol.value];if(!m)return toast('Fiyat yok');const d=f.side.value==='LONG'?1:-1,p=d>0?m.ask:m.bid;f.stop.value=+(p*(1-d*.01)).toPrecision(7);f.takeProfit.value=+(p*(1+d*.02)).toPrecision(7)};
+$('#mode').onclick=()=>act(()=>engine.settings({mode:S.settings.mode==='current'?'initial':'current'}));
+$('#emg').onclick=()=>act(()=>engine.emergency(!S.settings.emergency));
+$('#pos').onclick=e=>{const s=e.target.dataset.close;if(s&&confirm(s+' kapatılsın mı?'))act(()=>engine.close(s))};
+for(const id of ['per','fs','f1','f2'])$('#'+id).onchange=render;
+$('#csv').onclick=()=>{if(!S)return;const k=['openedAt','closedAt','symbol','side','entry','exit','leverage','margin','gross','openFee','closeFee','funding','net','reason'];
+ const h='Açılış,Kapanış,Parite,Yön,Giriş,Çıkış,Kaldıraç,Marjin,Brüt PNL,Açılış komisyonu,Kapanış komisyonu,Fonlama,Net PNL,Neden';
+ download('nexora-islemler.csv','\ufeff'+[h,...filtered().map(t=>k.map(x=>x.endsWith('At')?new Date(t[x]).toISOString():t[x]).join(','))].join('\n'),'text/csv')};
+$('#exp').onclick=()=>engine&&download('nexora-yedek.json',engine.raw(),'application/json');
+$('#imp').onchange=async e=>{const f=e.target.files[0];if(!f||!engine)return;try{const d=JSON.parse(await f.text());
+ if(!d||typeof d.s!=='object'||!Number.isFinite(d.s.balance)||!['positions','trades','ledger','log'].every(k=>Array.isArray(d[k])))throw 0;
+ if(!confirm('Mevcut veriler yedekteki verilerle değiştirilsin mi?'))return;frozen=true;localStorage.setItem(KEY,JSON.stringify(d));location.reload()}catch{frozen=false;toast('Geçersiz yedek dosyası')}e.target.value=''};
+async function applyWake(){try{if(wantWake&&!wakeLock&&!document.hidden){wakeLock=await navigator.wakeLock.request('screen');wakeLock.onrelease=()=>wakeLock=null}else if(!wantWake&&wakeLock){await wakeLock.release();wakeLock=null}}catch{wantWake=false;toast('Bu tarayıcı ekranı açık tutmayı desteklemiyor')}$('#wake').textContent='Ekranı açık tut: '+(wantWake?'Açık':'Kapalı')}
+$('#wake').onclick=()=>{wantWake=!wantWake;applyWake()};
+
+function start(){
+ try{
+  localStorage.setItem(KEY+'.test','1');localStorage.removeItem(KEY+'.test');
+  engine=createEngine({load:()=>localStorage.getItem(KEY),save:v=>{if(!frozen)localStorage.setItem(KEY,v)}});
+ }catch(e){$('#sys').innerHTML='<b class="r">Depolama kullanılamıyor: uygulama başlatılmadı</b>';return}
+ navigator.storage?.persist?.();
+ const poll=createPoller(engine,c=>conn=c);
+ const loop=async()=>{await poll();render()};
+ render();loop();setInterval(loop,2000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){applyWake();loop()}});
+}
+// Aynı anda tek kopya çalışır; iki sekme birbirinin verisini ezmesin.
+if(navigator.locks)navigator.locks.request(KEY,{ifAvailable:true},lock=>{if(!lock){$('#sys').textContent='Uygulama başka bir sekmede açık. Onu kapatıp bu sayfayı yenileyin.';return}start();return new Promise(()=>{})});
+else start();
+})();
+</script></body></html>
