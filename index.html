@@ -33,7 +33,7 @@ svg{width:100%;height:130px}svg.tc{height:auto;display:block;margin-top:10px}
 <div class="tab on" id="t-panel">
 <section class="card kpi hero" id="hero"></section>
 <button class="wide" id="botbtn">Botu Başlat</button>
-<section class="card"><h2>Otomatik bot <small class="m">v0.8 · 20 coin</small></h2><p id="botst"></p><div id="signals" style="max-height:340px;overflow:auto"></div><p class="m">Sadece uygulama açık ve ekrandayken işlem açar. Kural tabanlı puanlamadır, kâr garantisi vermez.</p></section>
+<section class="card"><h2>Otomatik bot <small class="m">v0.9 · tüm coinler</small></h2><p id="botst"></p><p class="m" id="uni"></p><div id="signals" style="max-height:340px;overflow:auto"></div><p class="m">Sadece uygulama açık ve ekrandayken işlem açar. Kural tabanlı puanlamadır, kâr garantisi vermez.</p></section>
 <section class="card"><h2>AI Günlüğü</h2><p class="m">Botun ne yaptığını .txt olarak indirip sohbete ekleyin.</p><button class="wide" id="ailog">📄 AI günlüğünü indir (.txt)</button></section>
 <section class="grid" id="kpis"></section>
 <section class="card"><h2>Sermaye havuzu (%10 kuralı)</h2>
@@ -114,18 +114,17 @@ function firstHit(p, candles) {
 
 
 const C = { dir, fee, gross, funding, marginFor, liqPrice, floorStep, riskAtStop, maxDrawdown, periodStart, firstHit };
-const SYMBOLS = 'BTC ETH BNB SOL XRP DOGE ADA AVAX LINK LTC BCH DOT TRX NEAR SUI APT UNI ATOM AAVE ETC'.split(' ').map(x => x + 'USDT');
 const DEFAULTS = {
   initialBalance: 1000, balance: 1000, mode: 'current',
   takerPct: 0.05, makerPct: 0.02, bnbDiscount: false, mmrPct: 0.5,
   maxLeverage: 3, maxPositions: 3, maxTotalMarginPct: 30, maxRiskPct: 2,
   dailyLossPct: 3, weeklyLossPct: 8, maxSpreadPct: 0.05,
   emergency: false, emergencyAction: 'keep',
-  botOn: false, botSince: 0, botNote: '', botLeverage: 2, minScore: 7, atrStopMult: 1.5, rr: 2, maxConsecLosses: 3, cooldownMin: 15, maxAtrPct: 1.5, minAtrPct: 0.1, minStopPct: 0.6, maxSameSide: 10
+  botOn: false, botSince: 0, botNote: '', botLeverage: 2, minScore: 7, atrStopMult: 1.5, rr: 2, maxConsecLosses: 3, cooldownMin: 15, maxAtrPct: 1.5, minAtrPct: 0.1, minStopPct: 0.6, maxSameSide: 10, scanCount: 30, minVolumeM: 50, maxRangePct: 30
 };
 const RANGES = { takerPct: [0, 1], makerPct: [0, 1], mmrPct: [0, 10], maxLeverage: [1, 20], maxPositions: [1, 10],
   maxTotalMarginPct: [1, 100], maxRiskPct: [0.1, 100], dailyLossPct: [0.1, 100], weeklyLossPct: [0.1, 100], maxSpreadPct: [0.001, 5],
-  botLeverage: [1, 20], minScore: [5, 10], atrStopMult: [0.5, 5], rr: [1, 5], maxConsecLosses: [1, 20], cooldownMin: [0, 240], maxAtrPct: [0.1, 10], minAtrPct: [0, 1], minStopPct: [0.2, 5], maxSameSide: [1, 10] };
+  botLeverage: [1, 20], minScore: [5, 10], atrStopMult: [0.5, 5], rr: [1, 5], maxConsecLosses: [1, 20], cooldownMin: [0, 240], maxAtrPct: [0.1, 10], minAtrPct: [0, 1], minStopPct: [0.2, 5], maxSameSide: [1, 10], scanCount: [5, 60], minVolumeM: [1, 10000], maxRangePct: [5, 500] };
 const must = (ok, msg) => { if (!ok) throw Object.assign(new Error(msg), { user: true }); };
 const num = v => { const n = Number(v); must(v !== '' && v !== null && Number.isFinite(n), 'Geçersiz sayı'); return n; };
 
@@ -175,7 +174,7 @@ function createEngine(store, now = Date.now) {
 
   function open({ symbol, side, leverage, stop, takeProfit, source, meta }) {
     must(!s.emergency, 'Acil durdurma etkin');
-    must(SYMBOLS.includes(symbol), 'Desteklenmeyen parite');
+    must(market[symbol], 'Desteklenmeyen parite veya fiyat yok');
     must(side === 'LONG' || side === 'SHORT', 'Geçersiz yön');
     must(fresh(symbol), 'Güncel piyasa verisi yok: işlem engellendi');
     const m = market[symbol], lev = num(leverage);
@@ -347,7 +346,7 @@ function createEngine(store, now = Date.now) {
 
 function createPoller(engine, onStatus, base = 'https://fapi.binance.com') {
   const filters = {};
-  let busy = false, lastFunding = 0, waitUntil = 0;
+  let busy = false, lastFunding = 0, lastInfo = 0, waitUntil = 0;
   const get = async path => {
     if (Date.now() < waitUntil) throw new Error('istek sınırı, bekleniyor');
     const r = await fetch(base + path, { signal: AbortSignal.timeout(6000) });
@@ -377,19 +376,26 @@ function createPoller(engine, onStatus, base = 'https://fapi.binance.com') {
     if (busy || Date.now() < waitUntil) return;
     busy = true;
     try {
-      if (!Object.keys(filters).length) {
+      if (Date.now() - lastInfo > 3600e3) {
         const info = await get('/fapi/v1/exchangeInfo');
-        for (const x of info.symbols.filter(x => SYMBOLS.includes(x.symbol) && (x.status || 'TRADING') === 'TRADING')) {
+        const held = new Set(engine.positions().map(p => p.symbol)), next = {};
+        for (const x of info.symbols) {
+          const usable = /^[A-Z0-9]+USDT$/.test(x.symbol) && (x.contractType || 'PERPETUAL') === 'PERPETUAL' && (x.status || 'TRADING') === 'TRADING';
+          if (!usable && !held.has(x.symbol)) continue;
           const f = t => x.filters.find(y => y.filterType === t);
-          filters[x.symbol] = { step: Number((f('MARKET_LOT_SIZE') || f('LOT_SIZE')).stepSize), minNotional: Number(f('MIN_NOTIONAL')?.notional || 5) };
+          next[x.symbol] = { step: Number((f('MARKET_LOT_SIZE') || f('LOT_SIZE')).stepSize), minNotional: Number(f('MIN_NOTIONAL')?.notional || 5) };
         }
+        for (const k of Object.keys(filters)) { delete filters[k]; if (!next[k]) delete engine.market[k]; }
+        Object.assign(filters, next);
+        lastInfo = Date.now();
       }
       const started = Date.now();
       const [book, prem] = await Promise.all([get('/fapi/v1/ticker/bookTicker'), get('/fapi/v1/premiumIndex')]);
       if (Date.now() - started > 8000) return; // telefon uyuduysa bayat cevabı kullanma
-      for (const sym of SYMBOLS) {
-        const b = book.find(x => x.symbol === sym), p = prem.find(x => x.symbol === sym);
-        if (!b || !p || !filters[sym] || !(+b.bidPrice > 0)) { delete engine.market[sym]; continue; }
+      const books = new Map(book.map(x => [x.symbol, x])), marks = new Map(prem.map(x => [x.symbol, x]));
+      for (const sym in filters) {
+        const b = books.get(sym), p = marks.get(sym);
+        if (!b || !p || !(+b.bidPrice > 0)) { delete engine.market[sym]; continue; }
         engine.market[sym] = { bid: +b.bidPrice, ask: +b.askPrice, mark: +p.markPrice, rate: +p.lastFundingRate, ...filters[sym], t: Date.now() };
       }
       onStatus({ connected: true, error: null });
@@ -486,8 +492,26 @@ function analyze(tf, cfg) {
   };
 }
 
+// 1. aşama: tüm coinleri tek istekle ele, en hareketlileri seç.
+function pickMovers(tickers, market, cfg) {
+  const lev = Math.min(cfg.botLeverage, cfg.maxLeverage), notional = C.marginFor(cfg) * lev;
+  const eligible = [];
+  for (const t of tickers) {
+    const m = market[t.symbol];
+    if (!m || !(+t.lowPrice > 0)) continue;
+    const volume = +t.quoteVolume, range = (t.highPrice - t.lowPrice) / t.lowPrice * 100;
+    if (volume < cfg.minVolumeM * 1e6 || range > cfg.maxRangePct) continue; // sığ veya aşırı oynak
+    if ((m.ask - m.bid) / m.bid * 100 > cfg.maxSpreadPct) continue;
+    if (C.floorStep(notional / m.ask, m.step) * m.ask < m.minNotional) continue; // bu bakiyeyle açılamaz
+    eligible.push({ sym: t.symbol, range, volume });
+  }
+  eligible.sort((a, b) => b.range - a.range);
+  return { total: Object.keys(market).length, eligible: eligible.length, selected: eligible.slice(0, cfg.scanCount) };
+}
+
 function createBot(engine, get, ready, now = Date.now) {
-  const view = { status: 'Kapalı', signals: {} };
+  const view = { status: 'Kapalı', signals: {}, universe: null };
+  let pickedAt = 0, pickedKey = '';
   const logged = {};
   let busy = false;
   const cache = {}, LEN = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '1h': 36e5 };
@@ -515,7 +539,14 @@ function createBot(engine, get, ready, now = Date.now) {
     busy = true; view.status = 'Piyasayı tarıyor';
     try {
       const found = [], started = now();
-      const list = SYMBOLS.filter(s => engine.market[s]);
+      const key = [cfg.botSince, cfg.scanCount, cfg.minVolumeM, cfg.maxRangePct, cfg.maxSpreadPct, cfg.botLeverage, cfg.maxLeverage, cfg.mode].join();
+      if (!view.universe || !view.universe.selected.length || key !== pickedKey || now() - pickedAt > 3e5) {
+        view.universe = pickMovers(await get('/fapi/v1/ticker/24hr'), engine.market, cfg);
+        pickedAt = now(); pickedKey = key;
+        engine.log(`Bot: ${view.universe.total} coin tarandı, ${view.universe.eligible} uygun, en hareketli ${view.universe.selected.length} tanesi inceleniyor`);
+      }
+      const list = view.universe.selected.map(x => x.sym).filter(s => engine.market[s]);
+      for (const s of Object.keys(view.signals)) if (!list.includes(s)) delete view.signals[s];
       let failed = '', fails = 0;
       for (let n = 0; n < list.length; n += 4) {
         await Promise.all(list.slice(n, n + 4).map(async sym => {
@@ -545,7 +576,7 @@ function createBot(engine, get, ready, now = Date.now) {
         try {
           engine.open({ symbol: f.sym, side: f.side, leverage: Math.min(s.botLeverage, s.maxLeverage),
             stop: entry - d * f.stopDist, takeProfit: entry + d * f.stopDist * s.rr, source: 'Bot',
-            meta: { score: f.score, why: f.why, rsi: +f.rsi.toFixed(1), atrPct: +f.atrPct.toFixed(3), stopPct: +(f.stopDist / entry * 100).toFixed(3) } });
+            meta: { range24h: +(view.universe.selected.find(x => x.sym === f.sym)?.range || 0).toFixed(1), score: f.score, why: f.why, rsi: +f.rsi.toFixed(1), atrPct: +f.atrPct.toFixed(3), stopPct: +(f.stopDist / entry * 100).toFixed(3) } });
           engine.log(`Bot ${f.sym}: ${f.side} puan ${f.score}/10 (${f.why})`);
           delete logged[f.sym];
         } catch (e) {
@@ -590,7 +621,7 @@ function buildReport(data, stats, extra) {
   };
   group('AÇAN (Bot/Manuel)', t => t.source || 'Manuel'); group('PARİTE', t => t.symbol);
   group('YÖN', t => t.side); group('KAPANIŞ NEDENİ', t => t.reason);
-  const meta = t => t.meta ? `puan=${t.meta.score} rsi=${t.meta.rsi} atr%=${t.meta.atrPct} stop%=${t.meta.stopPct} göstergeler=[${t.meta.why}]` : '';
+  const meta = t => t.meta ? `24s%=${t.meta.range24h ?? '-'} puan=${t.meta.score} rsi=${t.meta.rsi} atr%=${t.meta.atrPct} stop%=${t.meta.stopPct} göstergeler=[${t.meta.why}]` : '';
   head('AÇIK POZİSYONLAR');
   for (const p of data.positions) out.push(`${when(p.openedAt)} ${p.symbol} ${p.side} ${p.leverage}x ${p.source} giriş=${p.entry} miktar=${p.qty} marjin=${f(p.margin)} SL=${f(p.stop, 8)} TP=${f(p.takeProfit, 8)} fonlama=${f(p.funding)} güncel=${f((extra.open || []).find(x => x.symbol === p.symbol)?.price, 8)} netPNL=${f((extra.open || []).find(x => x.symbol === p.symbol)?.net)} ${meta(p)}`);
   if (!data.positions.length) out.push('yok');
@@ -599,6 +630,9 @@ function buildReport(data, stats, extra) {
   head('BOTUN İŞLEM AÇMAMA NEDENLERİ (tarama x parite sayısı)');
   const d = data.diag;
   if (d) { out.push(`başlangıç=${when(d.since)} tarama=${d.scans}`); for (const [k, v] of Object.entries(d.reasons).sort((a, b) => b[1] - a[1])) out.push(`${v} x ${k}`); } else out.push('henüz tarama yok');
+  head('SEÇİLEN HAREKETLİ COİNLER');
+  const u = extra.universe;
+  if (u) { out.push(`toplam=${u.total} uygun=${u.eligible} seçilen=${u.selected.length}`); for (const x of u.selected) out.push(`${x.sym} 24s aralık=%${f(x.range, 1)} hacim=${f(x.volume / 1e6, 0)}M`); } else out.push('henüz seçim yok');
   head('SON TARAMA');
   for (const [k, g] of Object.entries(extra.signals)) out.push(`${k} ${g.side || '-'} puan=${g.score} rsi=${f(g.rsi, 1)} atr%=${f(g.atrPct, 3)} ${g.signal ? 'SİNYAL' : ''} ${g.why}${data.positions.some(p => p.symbol === k) ? ' (pozisyon açık)' : ''}`);
   head('OLAY GÜNLÜĞÜ (yeniden eskiye)'); for (const l of data.log) out.push(`${when(l.t)} ${l.msg}`);
@@ -649,7 +683,7 @@ let engine,bot,S,conn={connected:false,error:'bağlanılıyor'},dirty=false,froz
 const put=(q,h)=>{const e=$(q);if(e._h!==h){e._h=h;e.innerHTML=h}};
 const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const n=(v,d=2)=>v==null?'—':Number(v).toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
-const px=v=>Number(v).toLocaleString('tr-TR',{maximumFractionDigits:6});
+const px=v=>Number(v).toLocaleString('tr-TR',{maximumSignificantDigits:8});
 const pn=v=>v==null?'—':`<span class="${v>0?'g':v<0?'r':''}">${v>0?'+':''}${n(v)}</span>`;
 const dt=t=>new Date(t).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'});
 const empty='<p class="m">Kayıt yok.</p>';
@@ -688,13 +722,15 @@ function loadChart(p,done){
   .then(rows=>{Object.assign(c,{rows,ms:q.ms,interval:q.interval,error:false,final:done&&now>p.closedAt+10*q.ms})})
   .catch(()=>{c.error=true}).finally(()=>{c.busy=false;render()});
 }
+function fillSelect(el,list,def,all){const sig=list.join();if(el._sig===sig)return;const old=el._sig===undefined?def:el.value;el._sig=sig;el.length=0;if(all)el.add(new Option(all,''));for(const x of list)el.add(new Option(x,x));el.value=list.includes(old)?old:all?'':list[0]||''}
 function render(){
  if(!engine)return;S=engine.state();
  const s=S.settings,k=S.stats;
  $('#sys').innerHTML=s.emergency?'<b class="r">● Acil durdurma</b>':s.botOn?'<b class="g">●</b> Bot çalışıyor':'<b class="m">●</b> Bot kapalı';
  $('#botbtn').textContent=s.botOn?'■ Botu Durdur':'▶ Botu Başlat';$('#botbtn').classList.toggle('danger',s.botOn);
  $('#botst').textContent='Durum: '+(s.botOn?bot.status:s.botNote||'Kapalı');
- put('#signals',s.botOn?Object.entries(bot.signals).sort((x,y)=>y[1].score-x[1].score).map(([a,g])=>`<div class="row"><b>${a}</b><span style="text-align:right">${S.positions.some(p=>p.symbol===a)?'pozisyon açık':`${g.side?esc(g.side)+' '+g.score+'/10':'—'}<br><small class="m">${g.signal&&g.why.includes(',')?'sinyal: ':''}${esc(g.why)}</small>`}</span></div>`).join(''):'');
+ put('#uni',s.botOn&&bot.universe?`Binance'te <b>${bot.universe.total}</b> coin tarandı → <b>${bot.universe.eligible}</b> uygun → en hareketli <b>${bot.universe.selected.length}</b> inceleniyor`:'');
+ put('#signals',s.botOn?Object.entries(bot.signals).sort((x,y)=>y[1].score-x[1].score).map(([a,g])=>`<div class="row"><span><b>${esc(a)}</b><br><small class="m">24s hareket %${n(bot.universe?.selected.find(x=>x.sym===a)?.range,1)}</small></span><span style="text-align:right">${S.positions.some(p=>p.symbol===a)?'pozisyon açık':`${g.side?esc(g.side)+' '+g.score+'/10':'—'}<br><small class="m">${g.signal&&g.why.includes(',')?'sinyal: ':''}${esc(g.why)}</small>`}</span></div>`).join(''):'');
  $('#conn').innerHTML=conn.connected?'<b class="g">●</b> Binance verisi':`<b class="r">●</b> Veri yok (${esc(conn.error)})`;
  $('#emg').textContent=s.emergency?'Durdurmayı kaldır':'ACİL DURDUR';
  $('#hero').innerHTML=`<small>Güncel havuz bakiyesi (USDT)</small><b>${n(s.balance)}</b><dl>${dl([['Kullanılabilir',n(k.available)],['Net toplam PNL',pn(k.netTotal)],['Bugün',pn(k.day)]])}</dl>`;
@@ -702,11 +738,14 @@ function render(){
  $('#mode').textContent=s.mode==='current'?'Mod A: GÜNCEL BAKİYE ⇄':'Mod B: GİRİŞ BAKİYESİ ⇄';
  $('#nm').textContent=`Sonraki işlem marjini: ${n(k.nextMargin)} USDT`;
  $('#perf').innerHTML=dl([['Brüt kazanç',pn(k.grossWin)],['Brüt kayıp',pn(k.grossLoss)],['Toplam komisyon',n(k.fees)],['Toplam fonlama',n(k.funding)],['Kazanan / Kaybeden',k.wins+' / '+k.losses],['En yüksek kazanç',pn(k.best)],['En yüksek kayıp',pn(k.worst)]]);
- $('#prices').innerHTML=Object.entries(S.market).map(([a,m])=>`<div class="row"><b>${a}</b><span>${px(m.bid)} / ${px(m.ask)}</span></div>`).join('')||empty;
+ const watch=[...new Set([$('#order select[name=symbol]').value,...S.positions.map(p=>p.symbol),...(bot.universe?.selected.map(x=>x.sym)||['BTCUSDT','ETHUSDT'])])];
+ put('#prices',watch.filter(a=>S.market[a]).map(a=>`<div class="row"><b>${esc(a)}</b><span>${px(S.market[a].bid)} / ${px(S.market[a].ask)}</span></div>`).join('')||empty);
  renderPos();
  put('#hist',filtered().slice(0,100).map(t=>`<details><summary class="row"><span>${esc(t.symbol)} ${esc(t.side)}<br><small class="m">${dt(t.closedAt)}</small></span><b>${pn(t.net)}</b></summary><dl>${dl([['Açılış',dt(t.openedAt)],['Giriş / Çıkış',px(t.entry)+' / '+px(t.exit)],['Kaldıraç',t.leverage+'x'],['Marjin',n(t.margin)],['Brüt PNL',pn(t.gross)],['Açılış / Kapanış kom.',n(t.openFee,4)+' / '+n(t.closeFee,4)],['Fonlama',n(t.funding,4)],['Açan',esc(t.source||'Manuel')],['Neden',esc(t.reason)]])}</dl></details>`).join('')||empty);
  $('#ledger').innerHTML=S.ledger.map(l=>`<div class="row"><span>${esc(l.note)}<br><small class="m">${dt(l.t)}</small></span><span>${pn(l.amount)}<br><small class="m">${n(l.balance)}</small></span></div>`).join('')||empty;
  $('#log').innerHTML=S.log.map(l=>`<p><small class="m">${dt(l.t)}</small><br>${esc(l.msg)}</p>`).join('')||empty;
+ fillSelect($('#order select[name=symbol]'),Object.keys(S.market).sort(),'BTCUSDT');
+ fillSelect($('#fs'),[...new Set(S.trades.map(t=>t.symbol))].sort(),'','Tümü');
  chart();if(!dirty&&!$('#set').contains(document.activeElement))settingsForm();
 }
 function chart(){const p=$('#per').value,m=new Map();
@@ -714,7 +753,7 @@ function chart(){const p=$('#per').value,m=new Map();
  const a=[...m].slice(-30);if(!a.length){$('#chart').innerHTML='<p class="m">Grafik için kapanmış işlem yok.</p>';return}
  const max=Math.max(...a.map(x=>Math.abs(x[1])),1e-9),w=360/Math.max(a.length,8);
  $('#chart').innerHTML=`<svg viewBox="0 0 360 130" preserveAspectRatio="none"><path d="M0 65H360" stroke="#173052"/>${a.map(([k,v],i)=>{const h=Math.abs(v)/max*60;return `<rect x="${i*w+2}" y="${v>0?65-h:65}" width="${w-4}" height="${h}" fill="${v>0?'#22e39a':'#ff5470'}"><title>${k}: ${n(v)}</title></rect>`}).join('')}</svg><small class="m">${a[0][0]} – ${a[a.length-1][0]}</small>`}
-const FIELDS={takerPct:'Taker komisyonu %',makerPct:'Maker komisyonu %',mmrPct:'Bakım marjini %',maxLeverage:'Maks. kaldıraç',maxPositions:'Maks. açık pozisyon',maxTotalMarginPct:'Maks. toplam marjin %',maxRiskPct:'İşlem başı risk %',dailyLossPct:'Günlük maks. zarar %',weeklyLossPct:'Haftalık maks. zarar %',maxSpreadPct:'Maks. spread %',botLeverage:'Bot kaldıracı',minScore:'Bot min. puan (5-10)',atrStopMult:'Bot stop (ATR katı)',rr:'Bot hedef (risk katı)',maxConsecLosses:'Art arda zararda dur',cooldownMin:'Kapanış sonrası bekle (dk)',maxAtrPct:'Maks. oynaklık (ATR %)',minAtrPct:'Min. oynaklık (ATR %)',minStopPct:'Min. stop mesafesi %',maxSameSide:'Aynı yönde maks. pozisyon'};
+const FIELDS={takerPct:'Taker komisyonu %',makerPct:'Maker komisyonu %',mmrPct:'Bakım marjini %',maxLeverage:'Maks. kaldıraç',maxPositions:'Maks. açık pozisyon',maxTotalMarginPct:'Maks. toplam marjin %',maxRiskPct:'İşlem başı risk %',dailyLossPct:'Günlük maks. zarar %',weeklyLossPct:'Haftalık maks. zarar %',maxSpreadPct:'Maks. spread %',botLeverage:'Bot kaldıracı',minScore:'Bot min. puan (5-10)',atrStopMult:'Bot stop (ATR katı)',rr:'Bot hedef (risk katı)',maxConsecLosses:'Art arda zararda dur',cooldownMin:'Kapanış sonrası bekle (dk)',maxAtrPct:'Maks. oynaklık (ATR %)',minAtrPct:'Min. oynaklık (ATR %)',minStopPct:'Min. stop mesafesi %',maxSameSide:'Aynı yönde maks. pozisyon',scanCount:'İncelenen hareketli coin sayısı',minVolumeM:'Min. 24s hacim (milyon USDT)',maxRangePct:'Maks. 24s hareket %'};
 function settingsForm(){const s=S.settings;$('#set').innerHTML=Object.entries(FIELDS).map(([k,l])=>`<label>${l}<input name="${k}" type="number" inputmode="decimal" step="any" value="${Number(s[k])}"></label>`).join('')+`<label>BNB indirimi<select name="bnbDiscount"><option value="0">Kapalı</option><option value="1" ${s.bnbDiscount?'selected':''}>Açık (%10)</option></select></label><label>Acil durdurmada<select name="emergencyAction"><option value="keep">SL/TP ile koru</option><option value="close" ${s.emergencyAction==='close'?'selected':''}>Pozisyonları kapat</option></select></label><button>Kaydet</button>`}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 
@@ -742,8 +781,7 @@ $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f||!engine)return;try
 async function applyWake(){try{if(wantWake&&!wakeLock&&!document.hidden){wakeLock=await navigator.wakeLock.request('screen');wakeLock.onrelease=()=>wakeLock=null}else if(!wantWake&&wakeLock){await wakeLock.release();wakeLock=null}}catch{wantWake=false;toast('Bu tarayıcı ekranı açık tutmayı desteklemiyor')}$('#wake').textContent='Ekranı açık tut: '+(wantWake?'Açık':'Kapalı')}
 $('#wake').onclick=()=>{wantWake=!wantWake;applyWake()};
 
-for(const q of ['#order select[name=symbol]','#fs'])for(const x of SYMBOLS)$(q).add(new Option(x,x));
-$('#ailog').onclick=()=>{if(!engine)return;const t=Date.now(),text=buildReport(engine.data(),engine.state().stats,{version:'0.8',now:t,agent:navigator.userAgent,conn,status:bot.status,signals:bot.signals,open:engine.state().positions});
+$('#ailog').onclick=()=>{if(!engine)return;const t=Date.now(),text=buildReport(engine.data(),engine.state().stats,{version:'0.9',now:t,agent:navigator.userAgent,conn,status:bot.status,signals:bot.signals,open:engine.state().positions,universe:bot.universe});
  download('nexora-ai-gunlugu-'+new Date(t+108e5).toISOString().slice(0,16).replace(/[T:]/g,'-')+'.txt','\ufeff'+text,'text/plain;charset=utf-8');toast('AI günlüğü indirildi')};
 const note=m=>{try{engine&&engine.log(m)}catch{}};
 addEventListener('error',e=>note('UYGULAMA HATASI: '+e.message+' (satır '+e.lineno+')'));
@@ -757,7 +795,7 @@ function start(){
  let shownAt=0,lost=false;
  const poll=createPoller(engine,c=>{const waking=document.hidden||Date.now()-shownAt<10000; // uyku sonrası zaman aşımı gerçek kesinti değil
   if(c.connected?lost:!lost&&!waking){lost=!c.connected;note(c.connected?'Binance verisi bağlandı':'Binance verisi kesildi: '+c.error)}conn=c});
- note('Uygulama açıldı (v0.8)');
+ note('Uygulama açıldı (v0.9)');
   getData=poll.get;
  bot=createBot(engine,poll.get,()=>conn.connected&&!document.hidden);
  const loop=async()=>{await poll();render()};
