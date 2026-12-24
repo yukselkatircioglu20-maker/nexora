@@ -14,7 +14,7 @@ h2{font-size:13px;color:var(--c);margin:0 0 10px;text-transform:uppercase}
 main{padding:12px;max-width:900px;margin:auto}.tab{display:none;gap:12px}.tab.on{display:grid;grid-template-columns:minmax(0,1fr)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.kpi small{color:var(--m);display:block;font-size:12px}.kpi b{font-size:20px;font-variant-numeric:tabular-nums}
-.hero b{font-size:34px}.g{color:var(--g)}.r{color:var(--r)}.m{color:var(--m)}
+.hero b{font-size:34px}.badge{display:inline-block;border:1px solid currentColor;border-radius:99px;padding:1px 7px;font-size:12px;white-space:nowrap}.g{color:var(--g)}.r{color:var(--r)}.m{color:var(--m)}
 button,input,select{font:inherit;color:var(--t);background:#081020;border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px;max-width:100%}
 button{border-color:var(--b)}button:disabled{opacity:.45}.wide{width:100%}
 .danger{background:#4a0d1b;border-color:var(--r)}label{display:grid;gap:4px;font-size:12px;color:var(--m);min-width:0}label input,label select{width:100%}
@@ -33,10 +33,10 @@ svg{width:100%;height:130px}svg.tc{height:auto;display:block;margin-top:10px}
 <div class="tab on" id="t-panel">
 <section class="card kpi hero" id="hero"></section>
 <button class="wide" id="botbtn">Botu Başlat</button>
-<section class="card"><h2>Otomatik bot <small class="m">v0.9 · tüm coinler</small></h2><p id="botst"></p><p class="m" id="uni"></p><div id="signals" style="max-height:340px;overflow:auto"></div><p class="m">Sadece uygulama açık ve ekrandayken işlem açar. Kural tabanlı puanlamadır, kâr garantisi vermez.</p></section>
+<section class="card"><h2>Otomatik bot <small class="m">v1.1 · bulut</small></h2><p id="botst"></p><p class="m" id="uni"></p><div id="signals" style="max-height:340px;overflow:auto"></div><p class="m" id="botnote">Sadece uygulama açık ve ekrandayken işlem açar. Kural tabanlı puanlamadır, kâr garantisi vermez.</p></section>
 <section class="card"><h2>AI Günlüğü</h2><p class="m">Botun ne yaptığını .txt olarak indirip sohbete ekleyin.</p><button class="wide" id="ailog">📄 AI günlüğünü indir (.txt)</button></section>
 <section class="grid" id="kpis"></section>
-<section class="card"><h2>Sermaye havuzu (%10 kuralı)</h2>
+<section class="card"><h2>Sermaye havuzu</h2>
 <button class="wide" id="mode">…</button><p id="nm"></p>
 <form id="bal"><label>İşlem<select name="type"><option value="reset">Sıfırdan başlat (bu tutarla)</option><option value="deposit">Para ekle (mevcut paranın üstüne)</option><option value="withdraw">Para çıkar</option><option value="set">Güncel bakiyeyi ayarla</option><option value="initial">Giriş bakiyesini değiştir</option></select></label><label>USDT<input name="amount" type="number" inputmode="decimal" step="any" min="0" required></label><button>Uygula</button></form></section>
 <section class="card"><h2>Performans (net)</h2><select id="per" class="wide"><option value="day">Günlük</option><option value="week">Haftalık</option><option value="month">Aylık</option></select><div id="chart"></div><dl id="perf"></dl></section>
@@ -53,8 +53,10 @@ svg{width:100%;height:130px}svg.tc{height:auto;display:block;margin-top:10px}
 <section class="card"><h2>Karar günlüğü</h2><div id="log" style="max-height:320px;overflow:auto"></div></section>
 </div>
 <div class="tab" id="t-set">
-<section class="card"><h2>Ayarlar ve risk</h2><form id="set"></form></section>
-<section class="card"><h2>Telefon</h2><button class="wide" id="wake">Ekranı açık tut: Kapalı</button>
+<section class="card"><h2>Ayarlar ve risk</h2><button class="wide" id="preset">20 pozisyon ayarını uygula</button><p class="m">İşlem başı marjin %4,9 · 20 pozisyon · bot kaldıracı 3x</p><form id="set"></form></section>
+<section class="card"><h2>Bulut (Supabase): telefon kapalıyken çalışsın</h2><p class="m" id="cloudinfo">Bağlı değil. Bot bu telefonda çalışıyor.</p>
+<form id="cloudform"><label style="grid-column:1/-1">Supabase proje adresi<input name="url" type="url" placeholder="https://xxxx.supabase.co" required></label><label style="grid-column:1/-1">Bot şifresi (kurulumda belirlediğiniz)<input name="key" type="password" minlength="16" required></label><button>Bağlan</button></form><p><button class="wide" id="cloudoff" hidden>Bulut bağlantısını kes</button></p></section>
+<section class="card" id="wakecard"><h2>Telefon</h2><button class="wide" id="wake">Ekranı açık tut: Kapalı</button>
 <p class="m">Uygulama kapalıyken veya arka plandayken işlem takibi durur. Tekrar açınca 1 dakikalık geçmiş mumlardan SL/TP kontrol edilir (tahmini).</p></section>
 <section class="card"><h2>Yedek</h2><p class="m">Veriler yalnızca bu telefonun tarayıcısındadır. Tarayıcı verileri silinirse kaybolur.</p>
 <button class="wide" id="exp">Yedeği indir</button><p><label>Yedekten geri yükle<input type="file" id="imp" accept=".json,application/json"></label></p></section>
@@ -71,10 +73,15 @@ const fee = (price, qty, rate, bnb = false) => price * qty * rate * (bnb ? 0.9 :
 const gross = (side, entry, exit, qty) => dir(side) * (exit - entry) * qty;
 // Pozitif oran: LONG öder, SHORT alır. Sonuç işaretlidir (negatif = ödeme).
 const funding = (side, qty, mark, rate) => -dir(side) * qty * mark * rate;
-const marginFor = s => 0.10 * (s.mode === 'initial' ? s.initialBalance : s.balance);
+const marginFor = s => (s.tradePct ?? 10) / 100 * (s.mode === 'initial' ? s.initialBalance : s.balance);
 // Izole marjin için yaklaşık likidasyon fiyatı (kademeli bakım marjini hesaba katılmaz).
 const liqPrice = (side, entry, lev, mmr) =>
   Math.max(0, entry * (1 - dir(side) / lev) / (1 - dir(side) * mmr));
+// Fiyat girişten hedefe (kazanç) ya da stopa (zarar) yolun yüzde kaçını gitti.
+function progress(p, price) {
+  const win = dir(p.side) * (price - p.entry) >= 0, level = win ? p.takeProfit : p.stop;
+  return { win, pct: Math.min(100, Math.abs(price - p.entry) / Math.abs(level - p.entry) * 100) };
+}
 const floorStep = (q, step) => {
   const d = (String(step).split('.')[1] || '').replace(/0+$/, '').length;
   return Number((Math.floor(q / step + 1e-9) * step).toFixed(d));
@@ -113,18 +120,18 @@ function firstHit(p, candles) {
 }
 
 
-const C = { dir, fee, gross, funding, marginFor, liqPrice, floorStep, riskAtStop, maxDrawdown, periodStart, firstHit };
+const C = { dir, fee, gross, funding, marginFor, liqPrice, progress, floorStep, riskAtStop, maxDrawdown, periodStart, firstHit };
 const DEFAULTS = {
   initialBalance: 1000, balance: 1000, mode: 'current',
   takerPct: 0.05, makerPct: 0.02, bnbDiscount: false, mmrPct: 0.5,
   maxLeverage: 3, maxPositions: 3, maxTotalMarginPct: 30, maxRiskPct: 2,
   dailyLossPct: 3, weeklyLossPct: 8, maxSpreadPct: 0.05,
   emergency: false, emergencyAction: 'keep',
-  botOn: false, botSince: 0, botNote: '', botLeverage: 2, minScore: 7, atrStopMult: 1.5, rr: 2, maxConsecLosses: 3, cooldownMin: 15, maxAtrPct: 1.5, minAtrPct: 0.1, minStopPct: 0.6, maxSameSide: 10, scanCount: 30, minVolumeM: 50, maxRangePct: 30
+  botOn: false, botSince: 0, botNote: '', botLeverage: 2, minScore: 7, atrStopMult: 1.5, rr: 2, maxConsecLosses: 3, cooldownMin: 15, maxAtrPct: 1.5, minAtrPct: 0.1, minStopPct: 0.6, maxSameSide: 10, scanCount: 30, minVolumeM: 50, maxRangePct: 30, tradePct: 10
 };
-const RANGES = { takerPct: [0, 1], makerPct: [0, 1], mmrPct: [0, 10], maxLeverage: [1, 20], maxPositions: [1, 10],
+const RANGES = { takerPct: [0, 1], makerPct: [0, 1], mmrPct: [0, 10], maxLeverage: [1, 20], maxPositions: [1, 30], tradePct: [1, 10],
   maxTotalMarginPct: [1, 100], maxRiskPct: [0.1, 100], dailyLossPct: [0.1, 100], weeklyLossPct: [0.1, 100], maxSpreadPct: [0.001, 5],
-  botLeverage: [1, 20], minScore: [5, 10], atrStopMult: [0.5, 5], rr: [1, 5], maxConsecLosses: [1, 20], cooldownMin: [0, 240], maxAtrPct: [0.1, 10], minAtrPct: [0, 1], minStopPct: [0.2, 5], maxSameSide: [1, 10], scanCount: [5, 60], minVolumeM: [1, 10000], maxRangePct: [5, 500] };
+  botLeverage: [1, 20], minScore: [5, 10], atrStopMult: [0.5, 5], rr: [1, 5], maxConsecLosses: [1, 20], cooldownMin: [0, 240], maxAtrPct: [0.1, 10], minAtrPct: [0, 1], minStopPct: [0.2, 5], maxSameSide: [1, 30], scanCount: [5, 60], minVolumeM: [1, 10000], maxRangePct: [5, 500] };
 const must = (ok, msg) => { if (!ok) throw Object.assign(new Error(msg), { user: true }); };
 const num = v => { const n = Number(v); must(v !== '' && v !== null && Number.isFinite(n), 'Geçersiz sayı'); return n; };
 
@@ -340,17 +347,20 @@ function createEngine(store, now = Date.now) {
 
   function diag(fn) { D.diag ||= { since: now(), scans: 0, reasons: {} }; fn(D.diag); flush(); }
 
-  return { market, reset, diag, data: () => JSON.parse(JSON.stringify(D)), bot, cfg: () => ({ ...s }), trades: () => D.trades.slice(), touch, raw: () => JSON.stringify(D), open, close, applyFunding, tick, balanceChange, settings, emergency, state, positions, log };
+  // Bulut modunda telefon, sunucudaki veriyi buradan yükler.
+  function replace(json) { D = JSON.parse(json); D.s = { ...DEFAULTS, ...D.s }; s = D.s; }
+
+  return { market, replace, reset, diag, data: () => JSON.parse(JSON.stringify(D)), bot, cfg: () => ({ ...s }), trades: () => D.trades.slice(), touch, raw: () => JSON.stringify(D), open, close, applyFunding, tick, balanceChange, settings, emergency, state, positions, log };
 }
 
 
-function createPoller(engine, onStatus, base = 'https://fapi.binance.com') {
-  const filters = {};
-  let busy = false, lastFunding = 0, lastInfo = 0, waitUntil = 0;
+function createPoller(engine, onStatus, base = 'https://fapi.binance.com', shared = {}, readOnly = () => false) {
+  const filters = shared.filters ||= {};
+  let busy = false, lastFunding = 0;
   const get = async path => {
-    if (Date.now() < waitUntil) throw new Error('istek sınırı, bekleniyor');
+    if (Date.now() < shared.waitUntil) throw new Error('istek sınırı, bekleniyor');
     const r = await fetch(base + path, { signal: AbortSignal.timeout(6000) });
-    if (r.status === 429 || r.status === 418) waitUntil = Date.now() + 1000 * Number(r.headers.get('retry-after') || 60);
+    if (r.status === 429 || r.status === 418) shared.waitUntil = Date.now() + 1000 * Number(r.headers.get('retry-after') || 60);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return r.json();
   };
@@ -373,10 +383,10 @@ function createPoller(engine, onStatus, base = 'https://fapi.binance.com') {
   poll.get = get;
   return poll;
   async function poll() {
-    if (busy || Date.now() < waitUntil) return;
+    if (busy || Date.now() < shared.waitUntil) return;
     busy = true;
     try {
-      if (Date.now() - lastInfo > 3600e3) {
+      if (!(Date.now() - shared.lastInfo < 3600e3)) {
         const info = await get('/fapi/v1/exchangeInfo');
         const held = new Set(engine.positions().map(p => p.symbol)), next = {};
         for (const x of info.symbols) {
@@ -387,7 +397,7 @@ function createPoller(engine, onStatus, base = 'https://fapi.binance.com') {
         }
         for (const k of Object.keys(filters)) { delete filters[k]; if (!next[k]) delete engine.market[k]; }
         Object.assign(filters, next);
-        lastInfo = Date.now();
+        shared.lastInfo = Date.now();
       }
       const started = Date.now();
       const [book, prem] = await Promise.all([get('/fapi/v1/ticker/bookTicker'), get('/fapi/v1/premiumIndex')]);
@@ -399,6 +409,7 @@ function createPoller(engine, onStatus, base = 'https://fapi.binance.com') {
         engine.market[sym] = { bid: +b.bidPrice, ask: +b.askPrice, mark: +p.markPrice, rate: +p.lastFundingRate, ...filters[sym], t: Date.now() };
       }
       onStatus({ connected: true, error: null });
+      if (readOnly()) return; // bulut modunda işlemleri sunucu yönetir
       const gapped = engine.positions().filter(p => Date.now() - p.checkedUntil > GAP);
       if (gapped.length) { for (const p of gapped) await catchUp(p); return; } // sonraki turda güncel fiyatla devam
       if (Date.now() - lastFunding > 30000) {
@@ -509,12 +520,11 @@ function pickMovers(tickers, market, cfg) {
   return { total: Object.keys(market).length, eligible: eligible.length, selected: eligible.slice(0, cfg.scanCount) };
 }
 
-function createBot(engine, get, ready, now = Date.now) {
-  const view = { status: 'Kapalı', signals: {}, universe: null };
-  let pickedAt = 0, pickedKey = '';
+function createBot(engine, get, ready, now = Date.now, cache = {}, refresh = async () => {}) {
+  const view = { status: 'Kapalı', signals: {}, universe: null, pickedAt: 0, pickedKey: '' };
   const logged = {};
   let busy = false;
-  const cache = {}, LEN = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '1h': 36e5 };
+  const LEN = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '1h': 36e5 };
   const note = (sym, msg) => { if (logged[sym] !== msg) { logged[sym] = msg; engine.log(`Bot ${sym}: ${msg}`); } };
   // Yeni mum kapanana kadar aynı veri tekrar indirilmez (internet ve istek sınırı tasarrufu).
   const candles = async (sym, i) => {
@@ -540,9 +550,9 @@ function createBot(engine, get, ready, now = Date.now) {
     try {
       const found = [], started = now();
       const key = [cfg.botSince, cfg.scanCount, cfg.minVolumeM, cfg.maxRangePct, cfg.maxSpreadPct, cfg.botLeverage, cfg.maxLeverage, cfg.mode].join();
-      if (!view.universe || !view.universe.selected.length || key !== pickedKey || now() - pickedAt > 3e5) {
+      if (!view.universe || !view.universe.selected.length || key !== view.pickedKey || now() - view.pickedAt > 3e5) {
         view.universe = pickMovers(await get('/fapi/v1/ticker/24hr'), engine.market, cfg);
-        pickedAt = now(); pickedKey = key;
+        view.pickedAt = now(); view.pickedKey = key;
         engine.log(`Bot: ${view.universe.total} coin tarandı, ${view.universe.eligible} uygun, en hareketli ${view.universe.selected.length} tanesi inceleniyor`);
       }
       const list = view.universe.selected.map(x => x.sym).filter(s => engine.market[s]);
@@ -562,6 +572,7 @@ function createBot(engine, get, ready, now = Date.now) {
       if (failed) note('veri', `mum verisi alınamadı (${fails} parite), son hata ${failed}`);
       if (!list.length || fails === list.length) { view.status = 'Bağlantı bekleniyor'; return; }
       if (now() - started > 60000 || !ready()) { view.status = 'Bağlantı bekleniyor'; return; }
+      if (found.length) await refresh();
       for (const f of found.sort((a, b) => b.score - a.score)) {
         const s = engine.cfg(); // tarama sırasında durdurulmuş olabilir
         if (!s.botOn || s.emergency) break;
@@ -689,12 +700,13 @@ const dt=t=>new Date(t).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'});
 const empty='<p class="m">Kayıt yok.</p>';
 const dl=a=>a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
 function toast(m){const e=$('#msg');e.textContent=m;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,5000)}
-function act(fn){if(!engine)return false;try{fn();toast('Tamam');render();return true}catch(e){toast(e.user?e.message:'Hata: '+e.message);render();return false}}
+async function act(fn){if(!engine)return false;try{await fn();toast('Tamam');render();return true}catch(e){toast(e.user?e.message:'Hata: '+e.message);render();return false}}
 const filtered=()=>S.trades.filter(t=>(!$('#fs').value||t.symbol===$('#fs').value)&&(!$('#f1').value||t.closedAt>=Date.parse($('#f1').value+'T00:00+03:00'))&&(!$('#f2').value||t.closedAt<=Date.parse($('#f2').value+'T23:59:59+03:00'))).slice().reverse();
 
 const tradeKey=p=>p.symbol+'-'+p.openedAt;
 const charts={},shown=new Set();let getData=null,seen=null;
 const putEl=(e,h)=>{if(e&&e._h!==h){e._h=h;e.innerHTML=h}};
+const badge=p=>{const g=progress(p,p.price);return ` <span class="badge ${g.win?'g':'r'}">${g.win?'▲ hedefe':'▼ stopa'} %${n(g.pct,0)}</span>`};
 function renderPos(){
  const open=S.positions,closed=S.trades.slice(-20).reverse(),box=$('#pos');
  const nb=$('nav [data-t=pos]');putEl(nb,`◎<br>Pozisyon${open.length?' ('+open.length+')':''}`);
@@ -704,7 +716,7 @@ function renderPos(){
   box.innerHTML='<h2>Açık pozisyonlar</h2>'+(open.map(p=>card(p,0)).join('')||'<section class="card">Açık pozisyon yok. Bot uygun sinyal bulunca burada görünür.</section>')+'<h2>Kapanan pozisyonlar (son 20)</h2>'+(closed.map(p=>card(p,1)).join('')||'<section class="card">Henüz kapanan pozisyon yok.</section>')}
  const byKey=new Map([...closed,...open].map(p=>[tradeKey(p),p]));
  for(const el of box.querySelectorAll('[data-k]')){const k=el.dataset.k,p=byKey.get(k);if(!p)continue;const done=el.dataset.c==='1';
-  putEl(el.querySelector('.info'),`<div class="top"><b>${esc(p.symbol)} · <span class="${p.side==='LONG'?'g':'r'}">${esc(p.side)}</span> ${p.leverage}x · ${esc(p.source||'Manuel')}</b><span class="kpi"><b>${pn(p.net)}</b></span></div>`+(done?
+  putEl(el.querySelector('.info'),`<div class="top"><b>${esc(p.symbol)}${done?'':badge(p)} · <span class="${p.side==='LONG'?'g':'r'}">${esc(p.side)}</span> ${p.leverage}x · ${esc(p.source||'Manuel')}</b><span class="kpi"><b>${pn(p.net)}</b></span></div>`+(done?
    `<small class="m">${dt(p.openedAt)} → ${dt(p.closedAt)}</small><dl>${dl([['Açılış fiyatı',px(p.entry)],['Kapanış fiyatı',px(p.exit)],['Neden',esc(p.reason)]])}</dl><button class="wide" data-graph="${esc(k)}">${shown.has(k)?'Grafiği gizle':'📈 Grafiği göster'}</button>`:
    `<small class="m">Tahmini net PNL (%${n(p.roi)})${p.stale?' · ⚠ fiyat güncel değil':''}</small><dl>${dl([['Giriş',px(p.entry)],['Güncel',px(p.price)],['Miktar',px(p.qty)],['Nominal',n(p.notional)],['Marjin',n(p.margin)],['Stop Loss',px(p.stop)],['Take Profit',px(p.takeProfit)],['Tahmini likidasyon',px(p.liq)],['Brüt PNL',pn(p.gross)],['Açılış komisyonu',n(-p.openFee,4)],['Tahmini kapanış kom.',n(-p.closeFee,4)],['Fonlama',n(p.funding,4)]])}</dl><button class="wide danger" data-close="${esc(p.symbol)}">Pozisyonu kapat</button>`));
   const want=!done||shown.has(k);
@@ -729,6 +741,9 @@ function render(){
  $('#sys').innerHTML=s.emergency?'<b class="r">● Acil durdurma</b>':s.botOn?'<b class="g">●</b> Bot çalışıyor':'<b class="m">●</b> Bot kapalı';
  $('#botbtn').textContent=s.botOn?'■ Botu Durdur':'▶ Botu Başlat';$('#botbtn').classList.toggle('danger',s.botOn);
  $('#botst').textContent='Durum: '+(s.botOn?bot.status:s.botNote||'Kapalı');
+ if(cloud){const age=cloudView.lastTick?Math.round((Date.now()-cloudView.lastTick)/1000):null;
+  $('#botst').textContent+=cloudView.error?' · ☁ Sunucuya ulaşılamıyor: '+cloudView.error:age==null?' · ☁ Sunucu zamanlayıcısı henüz çalışmadı':age>120?` · ☁ UYARI: sunucu botu ${age} sn'dir çalışmıyor`:` · ☁ son çalışma ${age} sn önce`;
+  if(cloudView.conn&&!cloudView.conn.connected&&cloudView.conn.error)$('#botst').textContent+=' · Sunucu Binance hatası: '+cloudView.conn.error}
  put('#uni',s.botOn&&bot.universe?`Binance'te <b>${bot.universe.total}</b> coin tarandı → <b>${bot.universe.eligible}</b> uygun → en hareketli <b>${bot.universe.selected.length}</b> inceleniyor`:'');
  put('#signals',s.botOn?Object.entries(bot.signals).sort((x,y)=>y[1].score-x[1].score).map(([a,g])=>`<div class="row"><span><b>${esc(a)}</b><br><small class="m">24s hareket %${n(bot.universe?.selected.find(x=>x.sym===a)?.range,1)}</small></span><span style="text-align:right">${S.positions.some(p=>p.symbol===a)?'pozisyon açık':`${g.side?esc(g.side)+' '+g.score+'/10':'—'}<br><small class="m">${g.signal&&g.why.includes(',')?'sinyal: ':''}${esc(g.why)}</small>`}</span></div>`).join(''):'');
  $('#conn').innerHTML=conn.connected?'<b class="g">●</b> Binance verisi':`<b class="r">●</b> Veri yok (${esc(conn.error)})`;
@@ -736,7 +751,7 @@ function render(){
  $('#hero').innerHTML=`<small>Güncel havuz bakiyesi (USDT)</small><b>${n(s.balance)}</b><dl>${dl([['Kullanılabilir',n(k.available)],['Net toplam PNL',pn(k.netTotal)],['Bugün',pn(k.day)]])}</dl>`;
  $('#kpis').innerHTML=[['Giriş bakiyesi',n(s.initialBalance)],['Eklenen / çekilen',pn(k.addedNet)],['Açık pozisyon değeri',n(k.positionValue)],['Gerçekleşmemiş brüt',pn(k.unrealized)],['Gerçekleşen kâr',pn(k.profit)],['Gerçekleşen zarar',pn(k.loss)],['Komisyonlar',n(k.fees,4)],['Fonlama',n(k.funding,4)],['Bu hafta',pn(k.week)],['Bu ay',pn(k.month)],['İşlem sayısı',k.count],['Kazanma oranı',k.winRate==null?'—':'%'+n(k.winRate,1)],['Ort. kazanç',pn(k.avgWin)],['Ort. kayıp',pn(k.avgLoss)],['Max Drawdown','%'+n(k.maxDrawdown)]].map(([a,v])=>`<div class="card kpi"><small>${a}</small><b>${v}</b></div>`).join('');
  $('#mode').textContent=s.mode==='current'?'Mod A: GÜNCEL BAKİYE ⇄':'Mod B: GİRİŞ BAKİYESİ ⇄';
- $('#nm').textContent=`Sonraki işlem marjini: ${n(k.nextMargin)} USDT`;
+ $('#nm').textContent=`İşlem başı %${n(s.tradePct,1)} · Sonraki işlem marjini: ${n(k.nextMargin)} USDT`;
  $('#perf').innerHTML=dl([['Brüt kazanç',pn(k.grossWin)],['Brüt kayıp',pn(k.grossLoss)],['Toplam komisyon',n(k.fees)],['Toplam fonlama',n(k.funding)],['Kazanan / Kaybeden',k.wins+' / '+k.losses],['En yüksek kazanç',pn(k.best)],['En yüksek kayıp',pn(k.worst)]]);
  const watch=[...new Set([$('#order select[name=symbol]').value,...S.positions.map(p=>p.symbol),...(bot.universe?.selected.map(x=>x.sym)||['BTCUSDT','ETHUSDT'])])];
  put('#prices',watch.filter(a=>S.market[a]).map(a=>`<div class="row"><b>${esc(a)}</b><span>${px(S.market[a].bid)} / ${px(S.market[a].ask)}</span></div>`).join('')||empty);
@@ -753,20 +768,20 @@ function chart(){const p=$('#per').value,m=new Map();
  const a=[...m].slice(-30);if(!a.length){$('#chart').innerHTML='<p class="m">Grafik için kapanmış işlem yok.</p>';return}
  const max=Math.max(...a.map(x=>Math.abs(x[1])),1e-9),w=360/Math.max(a.length,8);
  $('#chart').innerHTML=`<svg viewBox="0 0 360 130" preserveAspectRatio="none"><path d="M0 65H360" stroke="#173052"/>${a.map(([k,v],i)=>{const h=Math.abs(v)/max*60;return `<rect x="${i*w+2}" y="${v>0?65-h:65}" width="${w-4}" height="${h}" fill="${v>0?'#22e39a':'#ff5470'}"><title>${k}: ${n(v)}</title></rect>`}).join('')}</svg><small class="m">${a[0][0]} – ${a[a.length-1][0]}</small>`}
-const FIELDS={takerPct:'Taker komisyonu %',makerPct:'Maker komisyonu %',mmrPct:'Bakım marjini %',maxLeverage:'Maks. kaldıraç',maxPositions:'Maks. açık pozisyon',maxTotalMarginPct:'Maks. toplam marjin %',maxRiskPct:'İşlem başı risk %',dailyLossPct:'Günlük maks. zarar %',weeklyLossPct:'Haftalık maks. zarar %',maxSpreadPct:'Maks. spread %',botLeverage:'Bot kaldıracı',minScore:'Bot min. puan (5-10)',atrStopMult:'Bot stop (ATR katı)',rr:'Bot hedef (risk katı)',maxConsecLosses:'Art arda zararda dur',cooldownMin:'Kapanış sonrası bekle (dk)',maxAtrPct:'Maks. oynaklık (ATR %)',minAtrPct:'Min. oynaklık (ATR %)',minStopPct:'Min. stop mesafesi %',maxSameSide:'Aynı yönde maks. pozisyon',scanCount:'İncelenen hareketli coin sayısı',minVolumeM:'Min. 24s hacim (milyon USDT)',maxRangePct:'Maks. 24s hareket %'};
+const FIELDS={tradePct:'İşlem başı marjin %',takerPct:'Taker komisyonu %',makerPct:'Maker komisyonu %',mmrPct:'Bakım marjini %',maxLeverage:'Maks. kaldıraç',maxPositions:'Maks. açık pozisyon',maxTotalMarginPct:'Maks. toplam marjin %',maxRiskPct:'İşlem başı risk %',dailyLossPct:'Günlük maks. zarar %',weeklyLossPct:'Haftalık maks. zarar %',maxSpreadPct:'Maks. spread %',botLeverage:'Bot kaldıracı',minScore:'Bot min. puan (5-10)',atrStopMult:'Bot stop (ATR katı)',rr:'Bot hedef (risk katı)',maxConsecLosses:'Art arda zararda dur',cooldownMin:'Kapanış sonrası bekle (dk)',maxAtrPct:'Maks. oynaklık (ATR %)',minAtrPct:'Min. oynaklık (ATR %)',minStopPct:'Min. stop mesafesi %',maxSameSide:'Aynı yönde maks. pozisyon',scanCount:'İncelenen hareketli coin sayısı',minVolumeM:'Min. 24s hacim (milyon USDT)',maxRangePct:'Maks. 24s hareket %'};
 function settingsForm(){const s=S.settings;$('#set').innerHTML=Object.entries(FIELDS).map(([k,l])=>`<label>${l}<input name="${k}" type="number" inputmode="decimal" step="any" value="${Number(s[k])}"></label>`).join('')+`<label>BNB indirimi<select name="bnbDiscount"><option value="0">Kapalı</option><option value="1" ${s.bnbDiscount?'selected':''}>Açık (%10)</option></select></label><label>Acil durdurmada<select name="emergencyAction"><option value="keep">SL/TP ile koru</option><option value="close" ${s.emergencyAction==='close'?'selected':''}>Pozisyonları kapat</option></select></label><button>Kaydet</button>`}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='t-'+b.dataset.t));scrollTo(0,0);render()};
 $('#set').oninput=()=>dirty=true;
-$('#set').onsubmit=e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.target));b.bnbDiscount=b.bnbDiscount==='1';dirty=false;if(!act(()=>engine.settings(b)))dirty=true};
-$('#bal').onsubmit=e=>{e.preventDefault();const f=e.target;
+$('#set').onsubmit=async e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.target));b.bnbDiscount=b.bnbDiscount==='1';dirty=false;if(!await act(()=>engine.settings(b)))dirty=true};
+$('#bal').onsubmit=async e=>{e.preventDefault();const f=e.target;
  if(f.type.value==='reset'){if(!engine||!confirm(`Havuz ${f.amount.value} USDT ile sıfırdan başlasın mı?\n\nAçık pozisyonlar, işlem geçmişi ve günlük SİLİNİR. Ayarlar kalır. Önce yedek indirilir.`))return;
-  download('nexora-yedek-sifirlama-oncesi.json',engine.raw(),'application/json');if(act(()=>engine.reset(f.amount.value))){f.amount.value='';toast('Yeni deneme hazır. Bot kapalı, hazır olunca başlatın.')}return}
- if(act(()=>engine.balanceChange(f.type.value,f.amount.value)))f.amount.value=''};
+  try{await full()}catch(x){return toast('Yedek alınamadı: '+x.message)}download('nexora-yedek-sifirlama-oncesi.json',engine.raw(),'application/json');if(await act(()=>engine.reset(f.amount.value))){f.amount.value='';toast('Yeni deneme hazır. Bot kapalı, hazır olunca başlatın.')}return}
+ if(await act(()=>engine.balanceChange(f.type.value,f.amount.value)))f.amount.value=''};
 $('#order').onsubmit=e=>{e.preventDefault();act(()=>engine.open(Object.fromEntries(new FormData(e.target))))};
 $('#sug').onclick=()=>{const f=$('#order'),m=engine&&engine.market[f.symbol.value];if(!m)return toast('Fiyat yok');const d=f.side.value==='LONG'?1:-1,p=d>0?m.ask:m.bid;f.stop.value=+(p*(1-d*.01)).toPrecision(7);f.takeProfit.value=+(p*(1+d*.02)).toPrecision(7)};
-$('#botbtn').onclick=()=>{if(!engine)return;const on=!engine.cfg().botOn;if(act(()=>engine.bot(on))){toast(on?'Bot başladı, piyasa taranıyor':'Bot durdu. Açık pozisyonlar SL/TP ile izleniyor.');if(on){wantWake=true;applyWake();bot.scan().then(render)}}};
+$('#botbtn').onclick=async()=>{if(!engine)return;const on=!engine.cfg().botOn;if(await act(()=>engine.bot(on))){toast(on?'Bot başladı, piyasa taranıyor':'Bot durdu. Açık pozisyonlar SL/TP ile izleniyor.');if(on&&!cloud){wantWake=true;applyWake();bot.scan().then(render)}}};
 $('#mode').onclick=()=>act(()=>engine.settings({mode:S.settings.mode==='current'?'initial':'current'}));
 $('#emg').onclick=()=>act(()=>engine.emergency(!S.settings.emergency));
 $('#pos').onclick=e=>{const g=e.target.dataset.graph;if(g){shown.has(g)?shown.delete(g):shown.add(g);render();return}const s=e.target.dataset.close;if(s&&confirm(s+' kapatılsın mı?'))act(()=>engine.close(s))};
@@ -774,16 +789,37 @@ for(const id of ['per','fs','f1','f2'])$('#'+id).onchange=render;
 $('#csv').onclick=()=>{if(!S)return;const k=['openedAt','closedAt','symbol','side','entry','exit','leverage','margin','gross','openFee','closeFee','funding','net','reason'];
  const h='Açılış,Kapanış,Parite,Yön,Giriş,Çıkış,Kaldıraç,Marjin,Brüt PNL,Açılış komisyonu,Kapanış komisyonu,Fonlama,Net PNL,Neden';
  download('nexora-islemler.csv','\ufeff'+[h,...filtered().map(t=>k.map(x=>x.endsWith('At')?new Date(t[x]).toISOString():t[x]).join(','))].join('\n'),'text/csv')};
-$('#exp').onclick=()=>engine&&download('nexora-yedek.json',engine.raw(),'application/json');
+$('#exp').onclick=async()=>{if(!engine)return;try{await full();download('nexora-yedek.json',engine.raw(),'application/json')}catch(e){toast(e.message)}};
 $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f||!engine)return;try{const d=JSON.parse(await f.text());
  if(!d||typeof d.s!=='object'||!Number.isFinite(d.s.balance)||!['positions','trades','ledger','log'].every(k=>Array.isArray(d[k])))throw 0;
- if(!confirm('Mevcut veriler yedekteki verilerle değiştirilsin mi?'))return;d.s.botOn=false;frozen=true;localStorage.setItem(KEY,JSON.stringify(d));location.reload()}catch{frozen=false;toast('Geçersiz yedek dosyası')}e.target.value=''};
+ if(!confirm('Mevcut veriler yedekteki verilerle değiştirilsin mi?'))return;d.s.botOn=false;if(cloud){await act(()=>send('import',{data:d}))}else{frozen=true;localStorage.setItem(KEY,JSON.stringify(d));location.reload()}}catch{frozen=false;toast('Geçersiz yedek dosyası')}e.target.value=''};
 async function applyWake(){try{if(wantWake&&!wakeLock&&!document.hidden){wakeLock=await navigator.wakeLock.request('screen');wakeLock.onrelease=()=>wakeLock=null}else if(!wantWake&&wakeLock){await wakeLock.release();wakeLock=null}}catch{wantWake=false;toast('Bu tarayıcı ekranı açık tutmayı desteklemiyor')}$('#wake').textContent='Ekranı açık tut: '+(wantWake?'Açık':'Kapalı')}
 $('#wake').onclick=()=>{wantWake=!wantWake;applyWake()};
 
-$('#ailog').onclick=()=>{if(!engine)return;const t=Date.now(),text=buildReport(engine.data(),engine.state().stats,{version:'0.9',now:t,agent:navigator.userAgent,conn,status:bot.status,signals:bot.signals,open:engine.state().positions,universe:bot.universe});
+$('#ailog').onclick=async()=>{if(!engine)return;try{await full()}catch(e){return toast(e.message)}const t=Date.now(),text=buildReport(engine.data(),engine.state().stats,{version:'1.1',now:t,agent:navigator.userAgent+(cloud?' · BULUT modu, son tarama '+new Date(cloudView.lastTick||0).toISOString():''),conn,status:bot.status,signals:bot.signals,open:engine.state().positions,universe:bot.universe});
  download('nexora-ai-gunlugu-'+new Date(t+108e5).toISOString().slice(0,16).replace(/[T:]/g,'-')+'.txt','\ufeff'+text,'text/plain;charset=utf-8');toast('AI günlüğü indirildi')};
-const note=m=>{try{engine&&engine.log(m)}catch{}};
+const note=m=>{try{engine&&!cloud&&engine.log(m)}catch{}};
+// ---- Bulut (Supabase) modu ----
+const CKEY='nexora.bulut';let cloud=null,cloudView={},rev=-1,syncing=false;
+try{cloud=JSON.parse(localStorage.getItem(CKEY))}catch{}
+const endpoint=u=>u.replace(/\/+$/,'').replace(/\/functions\/v1.*$/,'')+'/functions/v1/nexora?forceFunctionRegion=eu-central-1';
+async function call(cfg,action,args){
+ const r=await fetch(endpoint(cfg.url),{method:'POST',headers:{'Content-Type':'application/json','x-nexora-key':cfg.key},body:JSON.stringify({action,args}),signal:AbortSignal.timeout(40000)});
+ let j;try{j=await r.json()}catch{throw Object.assign(Error('Sunucu yanıtı okunamadı (HTTP '+r.status+')'),{user:true})}
+ if(!r.ok)throw Object.assign(Error(j.error||j.message||'HTTP '+r.status),{user:true});return j}
+function applyState(j){if(j.data){engine.replace(j.data);rev=j.rev}cloudView=j.view||{};Object.assign(bot,{status:cloudView.status||'Bekleniyor',signals:cloudView.signals||{},universe:cloudView.universe||null})}
+async function sync(){if(syncing)return;syncing=true;try{applyState(await call(cloud,'state',{rev}));cloudView.error=null}catch(e){cloudView.error=e.message}finally{syncing=false}render()}
+const send=async(action,args)=>{await call(cloud,action,args);rev=-1;await sync()};
+const full=async()=>{if(cloud){applyState(await call(cloud,'state',{full:true}));rev=-1}};
+$('#cloudform').onsubmit=async e=>{e.preventDefault();const f=e.target,cfg={url:f.url.value.trim(),key:f.key.value};
+ if(!/^https:\/\/|^http:\/\/127\.0\.0\.1/.test(cfg.url))return toast('Adres https:// ile başlamalı');
+ toast('Bağlanılıyor…');
+ try{const j=await call(cfg,'state',{});
+  if(!j.started&&engine&&confirm('Bulut boş. Telefondaki bakiye, pozisyon ve geçmiş buluta aktarılsın mı?\n(Tamam: aktar, İptal: bulutta sıfırdan başla)'))await call(cfg,'import',{data:JSON.parse(engine.raw())});
+  localStorage.setItem(CKEY,JSON.stringify(cfg));location.reload()
+ }catch(x){toast('Bağlanamadı: '+x.message)}};
+$('#cloudoff').onclick=()=>{if(confirm('Bu telefonda bulut bağlantısı kesilsin mi? Buluttaki bot ÇALIŞMAYA DEVAM EDER.')){localStorage.removeItem(CKEY);location.reload()}};
+$('#preset').onclick=()=>act(()=>engine.settings({tradePct:4.9,maxPositions:20,maxTotalMarginPct:100,botLeverage:3,maxSameSide:20,scanCount:60,minVolumeM:20}));
 addEventListener('error',e=>note('UYGULAMA HATASI: '+e.message+' (satır '+e.lineno+')'));
 addEventListener('unhandledrejection',e=>note('UYGULAMA HATASI: '+(e.reason&&e.reason.message||e.reason)));
 function start(){
@@ -792,10 +828,11 @@ function start(){
   engine=createEngine({load:()=>localStorage.getItem(KEY),save:v=>{if(!frozen)localStorage.setItem(KEY,v)}});
  }catch(e){$('#sys').innerHTML='<b class="r">Depolama kullanılamıyor: uygulama başlatılmadı</b>';return}
  navigator.storage?.persist?.();
+ if(cloud)return startCloud();
  let shownAt=0,lost=false;
  const poll=createPoller(engine,c=>{const waking=document.hidden||Date.now()-shownAt<10000; // uyku sonrası zaman aşımı gerçek kesinti değil
   if(c.connected?lost:!lost&&!waking){lost=!c.connected;note(c.connected?'Binance verisi bağlandı':'Binance verisi kesildi: '+c.error)}conn=c});
- note('Uygulama açıldı (v0.9)');
+ note('Uygulama açıldı (v1.1)');
   getData=poll.get;
  bot=createBot(engine,poll.get,()=>conn.connected&&!document.hidden);
  const loop=async()=>{await poll();render()};
@@ -803,6 +840,16 @@ function start(){
  render();loop().then(think);setInterval(loop,2000);setInterval(think,30000);
  if(engine.cfg().botOn){wantWake=true;applyWake()}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)shownAt=Date.now();if(engine.cfg().botOn||engine.positions().length)note(document.hidden?'Uygulama arka plana geçti (takip durabilir)':'Uygulama ekrana döndü');if(!document.hidden){applyWake();loop()}});
+}
+function startCloud(){
+ bot={status:'Bağlanılıyor',signals:{},universe:null,scan:async()=>{}};
+ for(const m of ['open','close','balanceChange','settings','emergency','bot','reset']){const names={open:a=>a,close:a=>({symbol:a}),balanceChange:(type,amount)=>({type,amount}),settings:a=>a,emergency:on=>({on}),bot:on=>({on}),reset:amount=>({amount})};engine[m]=(...a)=>send(m,names[m](...a))}
+ const poll=createPoller(engine,c=>conn=c,undefined,{},()=>true);getData=poll.get;
+ $('#cloudoff').hidden=false;$('#cloudinfo').textContent='Buluta bağlı: '+cloud.url;
+ $('#botnote').textContent='Bot Supabase sunucusunda çalışıyor. Telefonu kapatabilirsiniz. Kural tabanlı puanlamadır, kâr garantisi vermez.';
+ $('#wakecard').hidden=true;
+ render();sync();poll().then(render);setInterval(sync,6000);setInterval(()=>{if(!document.hidden)poll().then(render)},3000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){rev=-1;sync()}});
 }
 // Aynı anda tek kopya çalışır; iki sekme birbirinin verisini ezmesin.
 if(navigator.locks)navigator.locks.request(KEY,{ifAvailable:true},lock=>{if(!lock){$('#sys').textContent='Uygulama başka bir sekmede açık. Onu kapatıp bu sayfayı yenileyin.';return}start();return new Promise(()=>{})});

@@ -1,0 +1,29 @@
+-- NEXORA bulut kurulumu. Çalıştırmadan önce İKİ yeri değiştirin:
+--   1) SIFRENIZI-YAZIN-EN-AZ-16-KARAKTER
+--   2) PROJE-ADRESINIZ  (ör. abcdefgh.supabase.co)
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+create table if not exists public.nexora (
+  id int primary key default 1 check (id = 1),
+  secret text not null check (length(secret) >= 16),
+  data text, view text, rev bigint not null default 0,
+  lock_token text, lock_until timestamptz
+);
+alter table public.nexora enable row level security;
+revoke all on public.nexora from anon, authenticated;
+grant select, update on public.nexora to service_role;
+
+insert into public.nexora (id, secret) values (1, 'SIFRENIZI-YAZIN-EN-AZ-16-KARAKTER')
+on conflict (id) do update set secret = excluded.secret;
+
+select cron.schedule('nexora-tick', '30 seconds', $$
+  select net.http_post(
+    url := 'https://PROJE-ADRESINIZ/functions/v1/nexora?forceFunctionRegion=eu-central-1',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-nexora-key', (select secret from public.nexora where id = 1)),
+    body := '{"action":"tick"}'::jsonb,
+    timeout_milliseconds := 60000
+  )
+$$);
+
+-- Botu tamamen durdurmak için: select cron.unschedule('nexora-tick');
