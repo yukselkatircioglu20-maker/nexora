@@ -25,7 +25,7 @@ details summary{cursor:pointer;list-style:none}
 nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);background:#071022;border-top:1px solid var(--line);z-index:3;padding-bottom:env(safe-area-inset-bottom)}
 nav button{border:0;border-radius:0;background:none;color:var(--m);font-size:12px;padding:12px 2px;min-height:58px}nav button.on{color:var(--c);box-shadow:inset 0 2px var(--c)}
 #msg{position:fixed;bottom:70px;left:10px;right:10px;z-index:5;padding:12px;border-radius:10px;background:#10203a;border:1px solid var(--c)}
-svg{width:100%;height:130px}
+svg{width:100%;height:130px}svg.tc{height:auto;display:block;margin-top:10px}
 </style></head><body>
 <header><div class="top"><h1>⬡ NEXORA AI TRADER</h1><button class="danger" id="emg">ACİL DURDUR</button></div>
 <div class="pills"><span id="sys">Açılıyor…</span><span id="conn">Binance: …</span><span style="border-color:var(--c)">PAPER · sanal para</span></div></header>
@@ -33,7 +33,8 @@ svg{width:100%;height:130px}
 <div class="tab on" id="t-panel">
 <section class="card kpi hero" id="hero"></section>
 <button class="wide" id="botbtn">Botu Başlat</button>
-<section class="card"><h2>Otomatik bot <small class="m">v0.4</small></h2><p id="botst"></p><div id="signals"></div><p class="m">Sadece uygulama açık ve ekrandayken işlem açar. Kural tabanlı puanlamadır, kâr garantisi vermez.</p></section>
+<section class="card"><h2>Otomatik bot <small class="m">v0.6 · 20 coin</small></h2><p id="botst"></p><div id="signals" style="max-height:340px;overflow:auto"></div><p class="m">Sadece uygulama açık ve ekrandayken işlem açar. Kural tabanlı puanlamadır, kâr garantisi vermez.</p></section>
+<section class="card"><h2>AI Günlüğü</h2><p class="m">Botun ne yaptığını .txt olarak indirip sohbete ekleyin.</p><button class="wide" id="ailog">📄 AI günlüğünü indir (.txt)</button></section>
 <section class="grid" id="kpis"></section>
 <section class="card"><h2>Sermaye havuzu (%10 kuralı)</h2>
 <button class="wide" id="mode">…</button><p id="nm"></p>
@@ -42,12 +43,12 @@ svg{width:100%;height:130px}
 </div>
 <div class="tab" id="t-trade">
 <section class="card"><h2>Manuel paper emri</h2>
-<form id="order"><label>Parite<select name="symbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>BNBUSDT</option><option>SOLUSDT</option><option>XRPUSDT</option></select></label><label>Yön<select name="side"><option>LONG</option><option>SHORT</option></select></label><label>Kaldıraç<input name="leverage" type="number" value="2" min="1" max="20" required></label><span></span><label>Stop Loss<input name="stop" type="number" inputmode="decimal" step="any" required></label><label>Take Profit<input name="takeProfit" type="number" inputmode="decimal" step="any" required></label><button type="button" id="sug" class="wide" style="grid-column:1/-1">%1 stop / %2 hedef doldur</button><button>Pozisyon aç</button></form></section>
+<form id="order"><label>Parite<select name="symbol"></select></label><label>Yön<select name="side"><option>LONG</option><option>SHORT</option></select></label><label>Kaldıraç<input name="leverage" type="number" value="2" min="1" max="20" required></label><span></span><label>Stop Loss<input name="stop" type="number" inputmode="decimal" step="any" required></label><label>Take Profit<input name="takeProfit" type="number" inputmode="decimal" step="any" required></label><button type="button" id="sug" class="wide" style="grid-column:1/-1">%1 stop / %2 hedef doldur</button><button>Pozisyon aç</button></form></section>
 <section class="card"><h2>Fiyatlar (alış / satış)</h2><div id="prices"></div></section>
 </div>
 <div class="tab" id="t-pos"><div id="pos" style="display:grid;gap:12px"></div></div>
 <div class="tab" id="t-hist">
-<section class="card"><h2>İşlem geçmişi</h2><form onsubmit="return false"><label>Parite<select id="fs"><option value="">Tümü</option><option>BTCUSDT</option><option>ETHUSDT</option><option>BNBUSDT</option><option>SOLUSDT</option><option>XRPUSDT</option></select></label><span></span><label>Başlangıç<input type="date" id="f1"></label><label>Bitiş<input type="date" id="f2"></label><button type="button" id="csv">CSV indir</button></form><div id="hist"></div></section>
+<section class="card"><h2>İşlem geçmişi</h2><form onsubmit="return false"><label>Parite<select id="fs"><option value="">Tümü</option></select></label><span></span><label>Başlangıç<input type="date" id="f1"></label><label>Bitiş<input type="date" id="f2"></label><button type="button" id="csv">CSV indir</button></form><div id="hist"></div></section>
 <section class="card"><h2>Bakiye değişiklikleri</h2><div id="ledger"></div></section>
 <section class="card"><h2>Karar günlüğü</h2><div id="log" style="max-height:320px;overflow:auto"></div></section>
 </div>
@@ -112,7 +113,7 @@ function firstHit(p, candles) {
 
 
 const C = { dir, fee, gross, funding, marginFor, liqPrice, floorStep, riskAtStop, maxDrawdown, periodStart, firstHit };
-const SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT'];
+const SYMBOLS = 'BTC ETH BNB SOL XRP DOGE ADA AVAX LINK LTC BCH DOT TRX NEAR SUI APT UNI ATOM AAVE ETC'.split(' ').map(x => x + 'USDT');
 const DEFAULTS = {
   initialBalance: 1000, balance: 1000, mode: 'current',
   takerPct: 0.05, makerPct: 0.02, bnbDiscount: false, mmrPct: 0.5,
@@ -121,7 +122,7 @@ const DEFAULTS = {
   emergency: false, emergencyAction: 'keep',
   botOn: false, botSince: 0, botNote: '', botLeverage: 2, minScore: 7, atrStopMult: 1.5, rr: 2, maxConsecLosses: 3, cooldownMin: 15, maxAtrPct: 1.5
 };
-const RANGES = { takerPct: [0, 1], makerPct: [0, 1], mmrPct: [0, 10], maxLeverage: [1, 20], maxPositions: [1, 5],
+const RANGES = { takerPct: [0, 1], makerPct: [0, 1], mmrPct: [0, 10], maxLeverage: [1, 20], maxPositions: [1, 10],
   maxTotalMarginPct: [1, 100], maxRiskPct: [0.1, 100], dailyLossPct: [0.1, 100], weeklyLossPct: [0.1, 100], maxSpreadPct: [0.001, 5],
   botLeverage: [1, 20], minScore: [5, 10], atrStopMult: [0.5, 5], rr: [1, 5], maxConsecLosses: [1, 20], cooldownMin: [0, 240], maxAtrPct: [0.1, 10] };
 const must = (ok, msg) => { if (!ok) throw Object.assign(new Error(msg), { user: true }); };
@@ -136,7 +137,7 @@ function createEngine(store, now = Date.now) {
   const market = {};
   const flush = () => { if (!depth) store.save(JSON.stringify(D)); };
   const save = flush;
-  const log = msg => { D.log.unshift({ t: now(), msg }); D.log.length = Math.min(D.log.length, 200); flush(); };
+  const log = msg => { D.log.unshift({ t: now(), msg }); D.log.length = Math.min(D.log.length, 1000); flush(); };
   const move = (type, amount, note, t = now()) => { s.balance += amount; D.ledger.push({ t, type, amount, balance: s.balance, note }); flush(); };
   // Tek seferde yazılır; hata olursa bellekteki durum geri alınır.
   const atomic = fn => {
@@ -171,7 +172,7 @@ function createEngine(store, now = Date.now) {
     }
   }
 
-  function open({ symbol, side, leverage, stop, takeProfit, source }) {
+  function open({ symbol, side, leverage, stop, takeProfit, source, meta }) {
     must(!s.emergency, 'Acil durdurma etkin');
     must(SYMBOLS.includes(symbol), 'Desteklenmeyen parite');
     must(side === 'LONG' || side === 'SHORT', 'Geçersiz yön');
@@ -199,7 +200,7 @@ function createEngine(store, now = Date.now) {
     must(risk <= s.balance * s.maxRiskPct / 100, `Risk ${risk.toFixed(2)} USDT, işlem başı sınır ${(s.balance * s.maxRiskPct / 100).toFixed(2)} USDT`);
     lossGuard(risk);
     atomic(() => {
-      putPos({ source: source === 'Bot' ? 'Bot' : 'Manuel', symbol, side, entry, qty, margin: realMargin, leverage: lev, stop, takeProfit, liq, openFee, funding: 0, fundingUntil: now(), checkedUntil: now(), openedAt: now() });
+      putPos({ source: source === 'Bot' ? 'Bot' : 'Manuel', meta, symbol, side, entry, qty, margin: realMargin, leverage: lev, stop, takeProfit, liq, openFee, funding: 0, fundingUntil: now(), checkedUntil: now(), openedAt: now() });
       move('fee', -openFee, `${symbol} açılış komisyonu`);
       log(`${symbol} ${side} açıldı @ ${entry} (marjin ${realMargin.toFixed(2)}, stopta risk ${risk.toFixed(2)} USDT)`);
     });
@@ -325,7 +326,9 @@ function createEngine(store, now = Date.now) {
     };
   }
 
-  return { market, bot, cfg: () => ({ ...s }), trades: () => D.trades.slice(), touch, raw: () => JSON.stringify(D), open, close, applyFunding, tick, balanceChange, settings, emergency, state, positions, log };
+  function diag(fn) { D.diag ||= { since: now(), scans: 0, reasons: {} }; fn(D.diag); flush(); }
+
+  return { market, diag, data: () => JSON.parse(JSON.stringify(D)), bot, cfg: () => ({ ...s }), trades: () => D.trades.slice(), touch, raw: () => JSON.stringify(D), open, close, applyFunding, tick, balanceChange, settings, emergency, state, positions, log };
 }
 
 
@@ -363,7 +366,7 @@ function createPoller(engine, onStatus, base = 'https://fapi.binance.com') {
     try {
       if (!Object.keys(filters).length) {
         const info = await get('/fapi/v1/exchangeInfo');
-        for (const x of info.symbols.filter(x => SYMBOLS.includes(x.symbol))) {
+        for (const x of info.symbols.filter(x => SYMBOLS.includes(x.symbol) && (x.status || 'TRADING') === 'TRADING')) {
           const f = t => x.filters.find(y => y.filterType === t);
           filters[x.symbol] = { step: Number((f('MARKET_LOT_SIZE') || f('LOT_SIZE')).stepSize), minNotional: Number(f('MIN_NOTIONAL')?.notional || 5) };
         }
@@ -373,7 +376,7 @@ function createPoller(engine, onStatus, base = 'https://fapi.binance.com') {
       if (Date.now() - started > 8000) return; // telefon uyuduysa bayat cevabı kullanma
       for (const sym of SYMBOLS) {
         const b = book.find(x => x.symbol === sym), p = prem.find(x => x.symbol === sym);
-        if (!b || !p || !filters[sym] || !(+b.bidPrice > 0)) continue;
+        if (!b || !p || !filters[sym] || !(+b.bidPrice > 0)) { delete engine.market[sym]; continue; }
         engine.market[sym] = { bid: +b.bidPrice, ask: +b.askPrice, mark: +p.markPrice, rate: +p.lastFundingRate, ...filters[sym], t: Date.now() };
       }
       onStatus({ connected: true, error: null });
@@ -463,7 +466,7 @@ function analyze(tf, cfg) {
   const best = results[0].score >= results[1].score ? results[0] : results[1];
   const signal = best.score >= cfg.minScore && !best.blocks.length;
   return {
-    signal, side: best.side, score: best.score, rsi: r,
+    signal, side: best.side, score: best.score, rsi: r, atrPct: a / price * 100,
     stopDist: Math.max(cfg.atrStopMult * a, price * 0.004), // çok dar stop komisyona yenilir
     why: signal ? best.used.join(', ') : best.blocks[0] || `puan yetersiz (${best.score}/${cfg.minScore})`
   };
@@ -473,9 +476,17 @@ function createBot(engine, get, ready, now = Date.now) {
   const view = { status: 'Kapalı', signals: {} };
   const logged = {};
   let busy = false;
+  const cache = {}, LEN = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '1h': 36e5 };
   const note = (sym, msg) => { if (logged[sym] !== msg) { logged[sym] = msg; engine.log(`Bot ${sym}: ${msg}`); } };
-  const candles = async (sym, i) => (await get(`/fapi/v1/klines?symbol=${sym}&interval=${i}&limit=200`))
-    .filter(x => x[6] < now()).map(x => ({ h: +x[2], l: +x[3], c: +x[4], v: +x[5] }));
+  // Yeni mum kapanana kadar aynı veri tekrar indirilmez (internet ve istek sınırı tasarrufu).
+  const candles = async (sym, i) => {
+    const c = cache[sym + i];
+    if (c && now() < c.until) return c.k;
+    const raw = (await get(`/fapi/v1/klines?symbol=${sym}&interval=${i}&limit=200`)).filter(x => x[6] < now());
+    const k = raw.map(x => ({ h: +x[2], l: +x[3], c: +x[4], v: +x[5] }));
+    if (raw.length) cache[sym + i] = { k, until: raw.at(-1)[6] + LEN[i] + 1000 };
+    return k;
+  };
 
   view.scan = async function () {
     const cfg = engine.cfg();
@@ -490,26 +501,36 @@ function createBot(engine, get, ready, now = Date.now) {
     busy = true; view.status = 'Piyasayı tarıyor';
     try {
       const found = [], started = now();
-      for (const sym of SYMBOLS) {
-        const tf = {};
-        await Promise.all(['1m', '5m', '15m', '1h'].map(async i => { tf[i] = await candles(sym, i); }));
-        const a = analyze(tf, cfg);
-        view.signals[sym] = a;
-        if (a.signal) found.push({ sym, ...a });
+      const list = SYMBOLS.filter(s => engine.market[s]);
+      let failed = '', fails = 0;
+      for (let n = 0; n < list.length; n += 4) {
+        await Promise.all(list.slice(n, n + 4).map(async sym => {
+          try {
+            const tf = {};
+            await Promise.all(['1m', '5m', '15m', '1h'].map(async i => { tf[i] = await candles(sym, i); }));
+            const a = analyze(tf, cfg);
+            view.signals[sym] = a;
+            if (a.signal) found.push({ sym, ...a });
+          } catch (e) { fails++; failed = `${sym}: ${e.message}`; delete view.signals[sym]; }
+        }));
       }
-      if (now() - started > 30000 || !ready()) { view.status = 'Bağlantı bekleniyor'; return; }
+      if (failed) note('veri', `mum verisi alınamadı (${fails} parite), son hata ${failed}`);
+      if (!list.length || fails === list.length) { view.status = 'Bağlantı bekleniyor'; return; }
+      if (now() - started > 60000 || !ready()) { view.status = 'Bağlantı bekleniyor'; return; }
       for (const f of found.sort((a, b) => b.score - a.score)) {
         const s = engine.cfg(); // tarama sırasında durdurulmuş olabilir
         if (!s.botOn || s.emergency) break;
         const open = engine.positions(), m = engine.market[f.sym];
         if (!m || open.some(p => p.symbol === f.sym)) continue;
+        if (open.length >= s.maxPositions) { view.signals[f.sym].why = 'maksimum açık pozisyon sayısı dolu'; continue; }
         const last = engine.trades().filter(t => t.symbol === f.sym).at(-1);
         if (last && now() - last.closedAt < s.cooldownMin * 60000) { view.signals[f.sym].why = 'kapanış sonrası bekleme süresi'; continue; }
         const d = f.side === 'LONG' ? 1 : -1, entry = d > 0 ? m.ask : m.bid;
         view.status = 'İşlem açılıyor';
         try {
           engine.open({ symbol: f.sym, side: f.side, leverage: Math.min(s.botLeverage, s.maxLeverage),
-            stop: entry - d * f.stopDist, takeProfit: entry + d * f.stopDist * s.rr, source: 'Bot' });
+            stop: entry - d * f.stopDist, takeProfit: entry + d * f.stopDist * s.rr, source: 'Bot',
+            meta: { score: f.score, why: f.why, rsi: +f.rsi.toFixed(1), atrPct: +f.atrPct.toFixed(3), stopPct: +(f.stopDist / entry * 100).toFixed(3) } });
           engine.log(`Bot ${f.sym}: ${f.side} puan ${f.score}/10 (${f.why})`);
           delete logged[f.sym];
         } catch (e) {
@@ -518,12 +539,92 @@ function createBot(engine, get, ready, now = Date.now) {
           note(f.sym, `sinyal var ama açılmadı: ${e.message.replace(/Risk [\d.]+ USDT, .*/, 'işlem başı risk sınırı')}`);
         }
       }
+      const held = engine.positions().map(p => p.symbol);
+      engine.diag(d => {
+        d.scans++;
+        for (const [sym, g] of Object.entries(view.signals)) {
+          if (held.includes(sym)) continue;
+          const key = g.why.replace(/ \(.*\)/, '').replace(/[\d.,]+/g, 'N');
+          d.reasons[key] = (d.reasons[key] || 0) + 1;
+        }
+      });
       view.status = engine.positions().length ? 'Pozisyon yönetiliyor' : 'Sinyal bekliyor';
     } catch (e) {
+      note('hata', `tarama hatası: ${e.message}`);
       view.status = 'Bağlantı bekleniyor';
     } finally { busy = false; }
   };
   return view;
+}
+
+// Sohbete eklenip incelenmek üzere düz metin rapor. Şifre veya API anahtarı içermez (uygulamada yoktur).
+function buildReport(data, stats, extra) {
+  const when = t => new Date(t).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' });
+  const f = (v, d = 4) => v == null ? '-' : String(+Number(v).toFixed(d));
+  const out = [];
+  const head = t => out.push('', `== ${t} ==`);
+  out.push('NEXORA AI GÜNLÜĞÜ', `Sürüm: ${extra.version}`, `Oluşturma: ${when(extra.now)} (TSİ)`, `Cihaz: ${extra.agent}`,
+    `Bağlantı: ${extra.conn.connected ? 'bağlı' : 'YOK - ' + extra.conn.error}`, `Bot durumu: ${data.s.botOn ? extra.status : data.s.botNote || 'Kapalı'}`);
+  head('AYARLAR'); for (const [k, v] of Object.entries(data.s)) out.push(`${k}=${v}`);
+  head('ÖZET'); for (const [k, v] of Object.entries(stats)) out.push(`${k}=${typeof v === 'number' ? f(v) : v}`);
+  const group = (title, key) => {
+    const g = {};
+    for (const t of data.trades) { const x = g[key(t)] ||= { n: 0, w: 0, net: 0 }; x.n++; if (t.net > 0) x.w++; x.net += t.net; }
+    head(title); for (const [k, x] of Object.entries(g)) out.push(`${k}: işlem=${x.n} kazanan=${x.w} net=${f(x.net)}`);
+    if (!data.trades.length) out.push('yok');
+  };
+  group('AÇAN (Bot/Manuel)', t => t.source || 'Manuel'); group('PARİTE', t => t.symbol);
+  group('YÖN', t => t.side); group('KAPANIŞ NEDENİ', t => t.reason);
+  const meta = t => t.meta ? `puan=${t.meta.score} rsi=${t.meta.rsi} atr%=${t.meta.atrPct} stop%=${t.meta.stopPct} göstergeler=[${t.meta.why}]` : '';
+  head('AÇIK POZİSYONLAR');
+  for (const p of data.positions) out.push(`${when(p.openedAt)} ${p.symbol} ${p.side} ${p.leverage}x ${p.source} giriş=${p.entry} miktar=${p.qty} marjin=${f(p.margin)} SL=${f(p.stop, 8)} TP=${f(p.takeProfit, 8)} fonlama=${f(p.funding)} ${meta(p)}`);
+  if (!data.positions.length) out.push('yok');
+  head(`KAPANAN İŞLEMLER (son ${Math.min(data.trades.length, 500)} / ${data.trades.length})`);
+  for (const t of data.trades.slice(-500)) out.push(`${when(t.openedAt)} -> ${when(t.closedAt)} ${t.symbol} ${t.side} ${t.leverage}x ${t.source || 'Manuel'} giriş=${t.entry} çıkış=${f(t.exit, 8)} brüt=${f(t.gross)} komisyon=${f(t.openFee + t.closeFee)} fonlama=${f(t.funding)} net=${f(t.net)} neden=${t.reason} ${meta(t)}`);
+  head('BOTUN İŞLEM AÇMAMA NEDENLERİ (tarama x parite sayısı)');
+  const d = data.diag;
+  if (d) { out.push(`başlangıç=${when(d.since)} tarama=${d.scans}`); for (const [k, v] of Object.entries(d.reasons).sort((a, b) => b[1] - a[1])) out.push(`${v} x ${k}`); } else out.push('henüz tarama yok');
+  head('SON TARAMA');
+  for (const [k, g] of Object.entries(extra.signals)) out.push(`${k} ${g.side || '-'} puan=${g.score} rsi=${f(g.rsi, 1)} atr%=${f(g.atrPct, 3)} ${g.signal ? 'SİNYAL' : ''} ${g.why}`);
+  head('OLAY GÜNLÜĞÜ (yeniden eskiye)'); for (const l of data.log) out.push(`${when(l.t)} ${l.msg}`);
+  head('BAKİYE HAREKETLERİ (elle)');
+  for (const l of data.ledger.filter(l => ['deposit', 'withdraw', 'adjust'].includes(l.type))) out.push(`${when(l.t)} ${l.type} ${f(l.amount)} bakiye=${f(l.balance)}`);
+  return out.join('\n') + '\n';
+}
+
+// İşlem grafiği: mumlar + giriş / stop / hedef çizgileri + AÇ ve KAPAT işaretleri.
+function chartPlan(p, now) {
+  const end = p.closedAt || now, span = end - p.openedAt;
+  const [interval, ms] = [['1m', 6e4], ['3m', 18e4], ['5m', 3e5], ['15m', 9e5], ['30m', 18e5], ['1h', 36e5], ['4h', 144e5], ['1d', 864e5]].find(x => span / x[1] <= 60) || ['1d', 864e5];
+  return { interval, ms, start: Math.floor(p.openedAt / ms) * ms - 30 * ms, end: Math.min(now, end + 10 * ms) };
+}
+function drawTradeChart(p, rows, ms) {
+  if (!rows.length) return '<p class="m">Grafik verisi yok.</p>';
+  const k = rows.map(x => x.slice(0, 5).map(Number));
+  const t0 = k[0][0], t1 = Math.max(k.at(-1)[0] + ms, t0 + 40 * ms);
+  const W = 340, H = 210, PW = 278, TOP = 14, PH = 176;
+  const levels = [p.entry, p.stop, p.takeProfit, p.exit, p.price].filter(v => v > 0);
+  let lo = Math.min(...k.map(x => x[3]), ...levels), hi = Math.max(...k.map(x => x[2]), ...levels);
+  const pad = (hi - lo) * 0.06 || hi * 0.001; lo -= pad; hi += pad;
+  const x = t => Math.max(0, Math.min(PW, (t - t0) / (t1 - t0) * PW));
+  const y = v => TOP + (hi - v) / (hi - lo) * PH;
+  const r = v => v.toFixed(1), num = v => String(+v.toPrecision(6));
+  const cw = Math.max(1, ms / (t1 - t0) * PW * 0.7);
+  let out = `<svg class="tc" viewBox="0 0 ${W} ${H}" role="img" aria-label="${p.symbol} işlem grafiği">`;
+  for (const [t, o, h, l, c] of k) {
+    const col = c >= o ? '#22e39a' : '#ff5470', cx = x(t + ms / 2);
+    out += `<path d="M${r(cx)} ${r(y(h))}V${r(y(l))}" stroke="${col}"/><rect x="${r(cx - cw / 2)}" y="${r(y(Math.max(o, c)))}" width="${r(cw)}" height="${r(Math.max(1, Math.abs(y(o) - y(c))))}" fill="${col}"/>`;
+  }
+  const line = (v, col, label) => v > 0 ? `<path d="M0 ${r(y(v))}H${PW}" stroke="${col}" stroke-dasharray="4 3" opacity=".85"/><text x="${PW + 3}" y="${r(y(v) - 1)}" fill="${col}" font-size="8">${label}</text><text x="${PW + 3}" y="${r(y(v) + 8)}" fill="${col}" font-size="8">${num(v)}</text>` : '';
+  out += line(p.stop, '#ff5470', 'STOP') + line(p.takeProfit, '#22e39a', 'HEDEF') + line(p.entry, '#22d3ee', 'GİRİŞ');
+  const mark = (t, v, col, label, above) => {
+    const mx = x(t), my = y(v), ly = above ? Math.max(10, my - 14) : Math.min(TOP + PH + 8, my + 20); // AÇ üstte, KAPAT altta: üst üste binmesin
+    return `<path d="M${r(mx)} ${TOP}V${TOP + PH}" stroke="${col}" stroke-dasharray="2 3" opacity=".6"/><circle cx="${r(mx)}" cy="${r(my)}" r="4.5" fill="${col}" stroke="#fff" stroke-width="1.5"/><text x="${r(Math.max(20, Math.min(PW - 20, mx)))}" y="${r(ly)}" fill="#fff" stroke="#050a14" stroke-width="3" paint-order="stroke" font-size="10" font-weight="bold" text-anchor="middle">${label}</text>`;
+  };
+  out += mark(p.openedAt, p.entry, '#3b82f6', `AÇ ${p.side}`, true);
+  if (p.closedAt) out += mark(p.closedAt, p.exit, p.net > 0 ? '#22e39a' : '#ff5470', 'KAPAT', false);
+  const hm = t => new Date(t).toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' });
+  return out + `<text x="0" y="${H - 6}" fill="#7d93b2" font-size="9">${hm(t0)}</text><text x="${PW}" y="${H - 6}" fill="#7d93b2" font-size="9" text-anchor="end">${hm(k.at(-1)[0])}</text></svg>`;
 }
 
 
@@ -542,13 +643,43 @@ function toast(m){const e=$('#msg');e.textContent=m;e.hidden=false;clearTimeout(
 function act(fn){if(!engine)return false;try{fn();toast('Tamam');render();return true}catch(e){toast(e.user?e.message:'Hata: '+e.message);render();return false}}
 const filtered=()=>S.trades.filter(t=>(!$('#fs').value||t.symbol===$('#fs').value)&&(!$('#f1').value||t.closedAt>=Date.parse($('#f1').value+'T00:00+03:00'))&&(!$('#f2').value||t.closedAt<=Date.parse($('#f2').value+'T23:59:59+03:00'))).slice().reverse();
 
+const tradeKey=p=>p.symbol+'-'+p.openedAt;
+const charts={},shown=new Set();let getData=null,seen=null;
+const putEl=(e,h)=>{if(e&&e._h!==h){e._h=h;e.innerHTML=h}};
+function renderPos(){
+ const open=S.positions,closed=S.trades.slice(-20).reverse(),box=$('#pos');
+ const nb=$('nav [data-t=pos]');putEl(nb,`◎<br>Pozisyon${open.length?' ('+open.length+')':''}`);
+ const keys=open.map(tradeKey);if(seen){const fresh=open.filter(p=>!seen.has(tradeKey(p))&&p.source==='Bot');if(fresh.length)toast('Bot açtı: '+fresh.map(p=>p.symbol+' '+p.side).join(', ')+' (Pozisyon sekmesi)')}seen=new Set(keys);
+ const sig=keys.join()+'|'+closed.map(tradeKey).join();
+ if(box._sig!==sig){box._sig=sig;const card=(p,c)=>`<section class="card" data-k="${esc(tradeKey(p))}" data-c="${c}"><div class="info"></div><div class="graph"></div></section>`;
+  box.innerHTML='<h2>Açık pozisyonlar</h2>'+(open.map(p=>card(p,0)).join('')||'<section class="card">Açık pozisyon yok. Bot uygun sinyal bulunca burada görünür.</section>')+'<h2>Kapanan pozisyonlar (son 20)</h2>'+(closed.map(p=>card(p,1)).join('')||'<section class="card">Henüz kapanan pozisyon yok.</section>')}
+ const byKey=new Map([...closed,...open].map(p=>[tradeKey(p),p]));
+ for(const el of box.querySelectorAll('[data-k]')){const k=el.dataset.k,p=byKey.get(k);if(!p)continue;const done=el.dataset.c==='1';
+  putEl(el.querySelector('.info'),`<div class="top"><b>${esc(p.symbol)} · <span class="${p.side==='LONG'?'g':'r'}">${esc(p.side)}</span> ${p.leverage}x · ${esc(p.source||'Manuel')}</b><span class="kpi"><b>${pn(p.net)}</b></span></div>`+(done?
+   `<small class="m">${dt(p.openedAt)} → ${dt(p.closedAt)}</small><dl>${dl([['Açılış fiyatı',px(p.entry)],['Kapanış fiyatı',px(p.exit)],['Neden',esc(p.reason)]])}</dl><button class="wide" data-graph="${esc(k)}">${shown.has(k)?'Grafiği gizle':'📈 Grafiği göster'}</button>`:
+   `<small class="m">Tahmini net PNL (%${n(p.roi)})${p.stale?' · ⚠ fiyat güncel değil':''}</small><dl>${dl([['Giriş',px(p.entry)],['Güncel',px(p.price)],['Miktar',px(p.qty)],['Nominal',n(p.notional)],['Marjin',n(p.margin)],['Stop Loss',px(p.stop)],['Take Profit',px(p.takeProfit)],['Tahmini likidasyon',px(p.liq)],['Brüt PNL',pn(p.gross)],['Açılış komisyonu',n(-p.openFee,4)],['Tahmini kapanış kom.',n(-p.closeFee,4)],['Fonlama',n(p.funding,4)]])}</dl><button class="wide danger" data-close="${esc(p.symbol)}">Pozisyonu kapat</button>`));
+  const want=!done||shown.has(k);
+  if(want)loadChart(p,done);
+  const c=charts[k];
+  putEl(el.querySelector('.graph'),!want?'':c&&c.rows?drawTradeChart(p,c.rows,c.ms)+`<small class="m">${c.interval} mumlar</small>`:`<p class="m">${c&&c.error?'Grafik alınamadı, yeniden denenecek.':'Grafik yükleniyor…'}</p>`)}
+}
+// Grafikler yalnızca Pozisyon sekmesi açıkken indirilir.
+function loadChart(p,done){
+ if(!getData||!$('#t-pos').classList.contains('on'))return;
+ const k=tradeKey(p),now=Date.now(),c=charts[k]||(charts[k]={at:0});
+ if(c.busy||(c.final&&done)||now-c.at<(c.error?10000:15000)&&c.done===done)return;
+ const q=chartPlan(p,now);c.busy=true;c.at=now;c.done=done;
+ getData(`/fapi/v1/klines?symbol=${p.symbol}&interval=${q.interval}&startTime=${q.start}&endTime=${q.end}&limit=200`)
+  .then(rows=>{Object.assign(c,{rows,ms:q.ms,interval:q.interval,error:false,final:done&&now>p.closedAt+10*q.ms})})
+  .catch(()=>{c.error=true}).finally(()=>{c.busy=false;render()});
+}
 function render(){
  if(!engine)return;S=engine.state();
  const s=S.settings,k=S.stats;
  $('#sys').innerHTML=s.emergency?'<b class="r">● Acil durdurma</b>':s.botOn?'<b class="g">●</b> Bot çalışıyor':'<b class="m">●</b> Bot kapalı';
  $('#botbtn').textContent=s.botOn?'■ Botu Durdur':'▶ Botu Başlat';$('#botbtn').classList.toggle('danger',s.botOn);
  $('#botst').textContent='Durum: '+(s.botOn?bot.status:s.botNote||'Kapalı');
- put('#signals',s.botOn?Object.entries(bot.signals).map(([a,g])=>`<div class="row"><b>${a}</b><span style="text-align:right">${S.positions.some(p=>p.symbol===a)?'pozisyon açık':`${g.side?esc(g.side)+' '+g.score+'/10':'—'}<br><small class="m">${g.signal&&g.why.includes(',')?'sinyal: ':''}${esc(g.why)}</small>`}</span></div>`).join(''):'');
+ put('#signals',s.botOn?Object.entries(bot.signals).sort((x,y)=>y[1].score-x[1].score).map(([a,g])=>`<div class="row"><b>${a}</b><span style="text-align:right">${S.positions.some(p=>p.symbol===a)?'pozisyon açık':`${g.side?esc(g.side)+' '+g.score+'/10':'—'}<br><small class="m">${g.signal&&g.why.includes(',')?'sinyal: ':''}${esc(g.why)}</small>`}</span></div>`).join(''):'');
  $('#conn').innerHTML=conn.connected?'<b class="g">●</b> Binance verisi':`<b class="r">●</b> Veri yok (${esc(conn.error)})`;
  $('#emg').textContent=s.emergency?'Durdurmayı kaldır':'ACİL DURDUR';
  $('#hero').innerHTML=`<small>Güncel havuz bakiyesi (USDT)</small><b>${n(s.balance)}</b><dl>${dl([['Kullanılabilir',n(k.available)],['Net toplam PNL',pn(k.netTotal)],['Bugün',pn(k.day)]])}</dl>`;
@@ -557,8 +688,7 @@ function render(){
  $('#nm').textContent=`Sonraki işlem marjini: ${n(k.nextMargin)} USDT`;
  $('#perf').innerHTML=dl([['Brüt kazanç',pn(k.grossWin)],['Brüt kayıp',pn(k.grossLoss)],['Toplam komisyon',n(k.fees)],['Toplam fonlama',n(k.funding)],['Kazanan / Kaybeden',k.wins+' / '+k.losses],['En yüksek kazanç',pn(k.best)],['En yüksek kayıp',pn(k.worst)]]);
  $('#prices').innerHTML=Object.entries(S.market).map(([a,m])=>`<div class="row"><b>${a}</b><span>${px(m.bid)} / ${px(m.ask)}</span></div>`).join('')||empty;
- $('#pos').innerHTML=S.positions.map(p=>`<section class="card"><div class="top"><b>${esc(p.symbol)} · <span class="${p.side==='LONG'?'g':'r'}">${esc(p.side)}</span> ${p.leverage}x · ${esc(p.source||'Manuel')}</b><span class="kpi"><b>${pn(p.net)}</b></span></div><small class="m">Tahmini net PNL (%${n(p.roi)})${p.stale?' · ⚠ fiyat güncel değil':''}</small>
- <dl>${dl([['Giriş',px(p.entry)],['Güncel',px(p.price)],['Miktar',px(p.qty)],['Nominal',n(p.notional)],['Marjin',n(p.margin)],['Stop Loss',px(p.stop)],['Take Profit',px(p.takeProfit)],['Tahmini likidasyon',px(p.liq)],['Brüt PNL',pn(p.gross)],['Açılış komisyonu',n(-p.openFee,4)],['Tahmini kapanış kom.',n(-p.closeFee,4)],['Fonlama',n(p.funding,4)]])}</dl><button class="wide danger" data-close="${esc(p.symbol)}">Pozisyonu kapat</button></section>`).join('')||'<section class="card">Açık pozisyon yok.</section>';
+ renderPos();
  put('#hist',filtered().slice(0,100).map(t=>`<details><summary class="row"><span>${esc(t.symbol)} ${esc(t.side)}<br><small class="m">${dt(t.closedAt)}</small></span><b>${pn(t.net)}</b></summary><dl>${dl([['Açılış',dt(t.openedAt)],['Giriş / Çıkış',px(t.entry)+' / '+px(t.exit)],['Kaldıraç',t.leverage+'x'],['Marjin',n(t.margin)],['Brüt PNL',pn(t.gross)],['Açılış / Kapanış kom.',n(t.openFee,4)+' / '+n(t.closeFee,4)],['Fonlama',n(t.funding,4)],['Açan',esc(t.source||'Manuel')],['Neden',esc(t.reason)]])}</dl></details>`).join('')||empty);
  $('#ledger').innerHTML=S.ledger.map(l=>`<div class="row"><span>${esc(l.note)}<br><small class="m">${dt(l.t)}</small></span><span>${pn(l.amount)}<br><small class="m">${n(l.balance)}</small></span></div>`).join('')||empty;
  $('#log').innerHTML=S.log.map(l=>`<p><small class="m">${dt(l.t)}</small><br>${esc(l.msg)}</p>`).join('')||empty;
@@ -573,7 +703,7 @@ const FIELDS={takerPct:'Taker komisyonu %',makerPct:'Maker komisyonu %',mmrPct:'
 function settingsForm(){const s=S.settings;$('#set').innerHTML=Object.entries(FIELDS).map(([k,l])=>`<label>${l}<input name="${k}" type="number" inputmode="decimal" step="any" value="${Number(s[k])}"></label>`).join('')+`<label>BNB indirimi<select name="bnbDiscount"><option value="0">Kapalı</option><option value="1" ${s.bnbDiscount?'selected':''}>Açık (%10)</option></select></label><label>Acil durdurmada<select name="emergencyAction"><option value="keep">SL/TP ile koru</option><option value="close" ${s.emergencyAction==='close'?'selected':''}>Pozisyonları kapat</option></select></label><button>Kaydet</button>`}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 
-$('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='t-'+b.dataset.t));scrollTo(0,0)};
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id==='t-'+b.dataset.t));scrollTo(0,0);render()};
 $('#set').oninput=()=>dirty=true;
 $('#set').onsubmit=e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.target));b.bnbDiscount=b.bnbDiscount==='1';dirty=false;if(!act(()=>engine.settings(b)))dirty=true};
 $('#bal').onsubmit=e=>{e.preventDefault();const f=e.target;if(act(()=>engine.balanceChange(f.type.value,f.amount.value)))f.amount.value=''};
@@ -582,7 +712,7 @@ $('#sug').onclick=()=>{const f=$('#order'),m=engine&&engine.market[f.symbol.valu
 $('#botbtn').onclick=()=>{if(!engine)return;const on=!engine.cfg().botOn;if(act(()=>engine.bot(on))){toast(on?'Bot başladı, piyasa taranıyor':'Bot durdu. Açık pozisyonlar SL/TP ile izleniyor.');if(on){wantWake=true;applyWake();bot.scan().then(render)}}};
 $('#mode').onclick=()=>act(()=>engine.settings({mode:S.settings.mode==='current'?'initial':'current'}));
 $('#emg').onclick=()=>act(()=>engine.emergency(!S.settings.emergency));
-$('#pos').onclick=e=>{const s=e.target.dataset.close;if(s&&confirm(s+' kapatılsın mı?'))act(()=>engine.close(s))};
+$('#pos').onclick=e=>{const g=e.target.dataset.graph;if(g){shown.has(g)?shown.delete(g):shown.add(g);render();return}const s=e.target.dataset.close;if(s&&confirm(s+' kapatılsın mı?'))act(()=>engine.close(s))};
 for(const id of ['per','fs','f1','f2'])$('#'+id).onchange=render;
 $('#csv').onclick=()=>{if(!S)return;const k=['openedAt','closedAt','symbol','side','entry','exit','leverage','margin','gross','openFee','closeFee','funding','net','reason'];
  const h='Açılış,Kapanış,Parite,Yön,Giriş,Çıkış,Kaldıraç,Marjin,Brüt PNL,Açılış komisyonu,Kapanış komisyonu,Fonlama,Net PNL,Neden';
@@ -594,19 +724,27 @@ $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f||!engine)return;try
 async function applyWake(){try{if(wantWake&&!wakeLock&&!document.hidden){wakeLock=await navigator.wakeLock.request('screen');wakeLock.onrelease=()=>wakeLock=null}else if(!wantWake&&wakeLock){await wakeLock.release();wakeLock=null}}catch{wantWake=false;toast('Bu tarayıcı ekranı açık tutmayı desteklemiyor')}$('#wake').textContent='Ekranı açık tut: '+(wantWake?'Açık':'Kapalı')}
 $('#wake').onclick=()=>{wantWake=!wantWake;applyWake()};
 
+for(const q of ['#order select[name=symbol]','#fs'])for(const x of SYMBOLS)$(q).add(new Option(x,x));
+$('#ailog').onclick=()=>{if(!engine)return;const t=Date.now(),text=buildReport(engine.data(),engine.state().stats,{version:'0.6',now:t,agent:navigator.userAgent,conn,status:bot.status,signals:bot.signals});
+ download('nexora-ai-gunlugu-'+new Date(t+108e5).toISOString().slice(0,16).replace(/[T:]/g,'-')+'.txt','\ufeff'+text,'text/plain;charset=utf-8');toast('AI günlüğü indirildi')};
+const note=m=>{try{engine&&engine.log(m)}catch{}};
+addEventListener('error',e=>note('UYGULAMA HATASI: '+e.message+' (satır '+e.lineno+')'));
+addEventListener('unhandledrejection',e=>note('UYGULAMA HATASI: '+(e.reason&&e.reason.message||e.reason)));
 function start(){
  try{
   localStorage.setItem(KEY+'.test','1');localStorage.removeItem(KEY+'.test');
   engine=createEngine({load:()=>localStorage.getItem(KEY),save:v=>{if(!frozen)localStorage.setItem(KEY,v)}});
  }catch(e){$('#sys').innerHTML='<b class="r">Depolama kullanılamıyor: uygulama başlatılmadı</b>';return}
  navigator.storage?.persist?.();
- const poll=createPoller(engine,c=>conn=c);
+ const poll=createPoller(engine,c=>{if(c.connected!==conn.connected)note(c.connected?'Binance verisi bağlandı':'Binance verisi kesildi: '+c.error);conn=c});
+ note('Uygulama açıldı (v0.6)');
+  getData=poll.get;
  bot=createBot(engine,poll.get,()=>conn.connected&&!document.hidden);
  const loop=async()=>{await poll();render()};
  const think=async()=>{await bot.scan();render()};
- render();loop().then(think);setInterval(loop,2000);setInterval(think,20000);
+ render();loop().then(think);setInterval(loop,2000);setInterval(think,30000);
  if(engine.cfg().botOn){wantWake=true;applyWake()}
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){applyWake();loop()}});
+ document.addEventListener('visibilitychange',()=>{if(engine.cfg().botOn||engine.positions().length)note(document.hidden?'Uygulama arka plana geçti (takip durabilir)':'Uygulama ekrana döndü');if(!document.hidden){applyWake();loop()}});
 }
 // Aynı anda tek kopya çalışır; iki sekme birbirinin verisini ezmesin.
 if(navigator.locks)navigator.locks.request(KEY,{ifAvailable:true},lock=>{if(!lock){$('#sys').textContent='Uygulama başka bir sekmede açık. Onu kapatıp bu sayfayı yenileyin.';return}start();return new Promise(()=>{})});
